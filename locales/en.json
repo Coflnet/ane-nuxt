@@ -171,7 +171,7 @@
   "realTimeAlerts": "Marketplace alerts",
   "receiveInstantAlerts": "Receive matching-listing alerts by email, Discord or push. Added delay depends on your plan.",
   "referenceListingUrl": "Reference listing URL",
-  "referenceListingUrlPlaceholder": "Paste any listing URL",
+  "referenceListingUrlPlaceholder": "Paste a listing or Cardmarket card URL",
   "referenceListingOptionalHelp": "Optional: choose a price from the preview to set this filter's max price. The saved reference price refreshes once per day.",
   "referenceExtensionHelp": "Select directly on the page with the browser extension (Chrome / Firefox)",
   "referenceBrowserSelectionHelp": "Selected in your browser. Preview this URL to check server access. Only public pages can refresh; your sign-in and cookies stay in your browser.",
@@ -1538,6 +1538,7 @@
     "looking": {
       "label": "What are you looking for?",
       "placeholder": "Describe it, paste a listing link, or drop a photo",
+      "referenceHelp": "Paste a Cardmarket card link to use its price trend or another reference price.",
       "pasteLink": "Paste a listing link",
       "usePhoto": "Use a photo",
       "noLinkInClipboard": "No listing link in your clipboard. Paste or type the link here.",
@@ -1570,6 +1571,11 @@
       "language": "Language"
     },
     "reference": {
+      "cardmarketManualHelp": "Cardmarket may block automatic prices. Enter the card name above and paste a reference price here. Manual prices do not refresh automatically.",
+      "manualPrice": "Manual reference price (EUR)",
+      "applyManualPrice": "Use reference price",
+      "retry": "Retry automatic prices",
+      "manualPriceSaved": "Manual reference saved: {price} EUR",
       "loading": "Reading the listing…",
       "from": "Reference listing on {host}",
       "open": "Open listing",

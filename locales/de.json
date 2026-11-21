@@ -174,7 +174,7 @@
   "realTimeAlerts": "Marktplatz-Benachrichtigungen",
   "receiveInstantAlerts": "Erhalte Meldungen zu passenden Inseraten per E-Mail, Discord oder Push. Die Zusatzverzögerung hängt vom Tarif ab.",
   "referenceListingUrl": "Referenz-Angebots-URL",
-  "referenceListingUrlPlaceholder": "Beliebige Angebots-URL einfügen",
+  "referenceListingUrlPlaceholder": "Angebots- oder Cardmarket-Kartenlink einfügen",
   "referenceListingOptionalHelp": "Optional: Wähle einen Preis aus der Vorschau, um die Preisobergrenze dieses Filters zu setzen. Der gespeicherte Referenzpreis wird einmal täglich aktualisiert.",
   "referenceExtensionHelp": "Mit der Browser-Erweiterung direkt auf der Seite auswählen (Chrome / Firefox)",
   "referenceBrowserSelectionHelp": "Im Browser ausgewählt. Vorschau öffnen, um den Serverzugriff zu prüfen. Nur öffentliche Seiten können aktualisiert werden; Anmeldung und Cookies bleiben im Browser.",
@@ -1538,6 +1538,7 @@
     "looking": {
       "label": "Wonach suchst du?",
       "placeholder": "Beschreibe es, füge einen Anzeigen-Link ein oder lade ein Foto hoch",
+      "referenceHelp": "Füge einen Cardmarket-Kartenlink ein, um den Preistrend oder einen anderen Referenzpreis zu verwenden.",
       "pasteLink": "Anzeigen-Link einfügen",
       "usePhoto": "Foto verwenden",
       "noLinkInClipboard": "Kein Anzeigen-Link in der Zwischenablage. Füge den Link hier ein oder tippe ihn.",
@@ -1570,6 +1571,11 @@
       "language": "Sprache"
     },
     "reference": {
+      "cardmarketManualHelp": "Cardmarket kann automatische Preise blockieren. Gib oben den Kartennamen und hier einen Referenzpreis ein. Manuelle Preise werden nicht automatisch aktualisiert.",
+      "manualPrice": "Manueller Referenzpreis (EUR)",
+      "applyManualPrice": "Referenzpreis verwenden",
+      "retry": "Automatische Preise erneut laden",
+      "manualPriceSaved": "Manuelle Referenz gespeichert: {price} EUR",
       "loading": "Anzeige wird gelesen…",
       "from": "Referenzanzeige auf {host}",
       "open": "Anzeige öffnen",

@@ -45,6 +45,7 @@
         <span class="font-semibold text-green-400">{{ format(total, model.referenceCurrency) }}</span>
       </p>
       <button
+        v-if="preview.marketplace !== 'Cardmarket'"
         type="button"
         class="mt-2 text-sm text-indigo-300 underline"
         :aria-expanded="picking"
@@ -53,7 +54,7 @@
         {{ $t('filterTree.price.pickOnPage') }}
       </button>
       <FiltersReferenceListingImport
-        v-if="picking"
+        v-if="picking && preview.marketplace !== 'Cardmarket'"
         v-model="model"
         class="mt-3"
         :seed-preview="preview"
@@ -101,7 +102,7 @@ function isChecked(selector: string) {
 
 function toggle(selector: string) {
   if (!props.preview) return
-  const next = isChecked(selector) ? checked.value.filter(s => s !== selector) : [...checked.value, selector]
+  const next = isChecked(selector) ? checked.value.filter(s => s !== selector) : selector.startsWith('cardmarket:') ? [selector] : [...checked.value, selector]
   applyReferencePrices(model.value, props.preview, next)
 }
 </script>

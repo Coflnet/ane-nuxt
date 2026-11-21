@@ -36,6 +36,10 @@
                 :image="reference.preview.value?.listing.imageUrls[0]"
                 :loading="reference.loading.value"
                 :error="reference.error.value"
+                :manual-cardmarket="manualCardmarket"
+                :reference-price="filter.referenceSelector === 'cardmarket:manual' ? filter.referencePrice : 0"
+                @manual-price="applyManualCardmarketPrice(filter, $event)"
+                @retry="reloadSavedReference(false)"
                 @remove="removeReference"
               />
               <FiltersTreePhotoEntry
@@ -67,7 +71,7 @@
               v-model="filter"
               :preview="reference.preview.value"
               :loading-reference="reference.loading.value"
-              @load-reference="reloadSavedReference"
+              @load-reference="reloadSavedReference()"
             />
           </FiltersTreeBranch>
 
@@ -134,7 +138,7 @@ import { filterFreeMarketplaces, marketplaces } from '~/constants/CreateFilterCo
 import { parseFilterPrefillQuery, parseListingUrl, prefillFormFields } from '~/utils/filterPrefill'
 import type { FilterPrefill } from '~/utils/filterPrefill'
 import { buildFilters, defaultFilterState, parseFilters } from '~/utils/filterWire'
-import { applyReferenceListing, applyReferencePrices, clearReference, initialPriceSelectors } from '~/utils/referencePreview'
+import { applyManualCardmarketPrice, isCardmarketProductUrl, applyReferenceListing, applyReferencePrices, clearReference, initialPriceSelectors } from '~/utils/referencePreview'
 import { ABOVE_MAX_FACTOR } from '~/utils/overCapOffers'
 import { pickDefaultNotification } from '~/utils/notifyDefault'
 
@@ -229,6 +233,8 @@ const kleinanzeigenOptions = computed(() => {
 })
 
 const reference = useReferencePreview()
+const manualCardmarket = computed(() => isCardmarketProductUrl(filter.value.referenceUrl)
+  && (filter.value.referenceSelector === 'cardmarket:manual' || (!reference.loading.value && !reference.preview.value?.priceCandidates.length)))
 
 /** Pasted/linked listing: suggested search term, reference fields and price chips. */
 async function importListing(url: string, options: { saved?: { selector?: string, extras?: string[] }, keepSearch?: boolean } = {}) {
@@ -236,10 +242,19 @@ async function importListing(url: string, options: { saved?: { selector?: string
   if (parseListingUrl(filter.value.searchValue.trim())) filter.value.searchValue = ''
   const searchBefore = filter.value.searchValue
   const result = await reference.load({ url, selectedSelector: saved?.selector, additionalSelectors: saved?.extras })
-  if (!result) return
+  if (!result) {
+    if (reference.error.value && isCardmarketProductUrl(url)) {
+      if (filter.value.referenceUrl !== url) clearReference(filter.value)
+      filter.value.referenceUrl = url
+      filter.value.referenceMarketplace = 'Cardmarket'
+      reference.preview.value = null
+    }
+    return
+  }
   // A term the user typed while the listing loaded (or a reload of a saved filter) wins.
   applyReferenceListing(filter.value, result, { search: !options.keepSearch && filter.value.searchValue === searchBefore })
   answers.markSource('looking', 'listing')
+  if (saved?.selector === 'cardmarket:manual') return
   const confirmed = !saved?.selector || result.selectedReference?.selector === saved.selector
   if (!confirmed) {
     reference.error.value = t('referenceSelectionUnavailable')
@@ -250,9 +265,9 @@ async function importListing(url: string, options: { saved?: { selector?: string
 }
 
 /** Edit mode: fetch the saved reference again so its price parts can be re-picked. */
-function reloadSavedReference() {
+function reloadSavedReference(keepSearch = true) {
   const { referenceUrl, referenceSelector, referenceAdditionalSelectors } = filter.value
-  if (referenceUrl) void importListing(referenceUrl, { saved: { selector: referenceSelector, extras: referenceAdditionalSelectors }, keepSearch: true })
+  if (referenceUrl) void importListing(referenceUrl, { saved: { selector: referenceSelector, extras: referenceAdditionalSelectors }, keepSearch: keepSearch || !!filter.value.searchValue.trim() })
 }
 
 function removeReference() {

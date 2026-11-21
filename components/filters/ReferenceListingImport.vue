@@ -93,6 +93,12 @@
                 {{ selectedPriceLabel }}
               </p>
               <p
+                v-if="selectedReference?.selector.startsWith('cardmarket:')"
+                class="mt-1 text-xs text-slate-400 break-words"
+              >
+                {{ selectedReference.text }}
+              </p>
+              <p
                 v-if="additionalSelectors.length > 0"
                 class="mt-1 text-xs text-indigo-200"
               >
@@ -175,12 +181,18 @@
             >
               {{ $t('referenceSelectionNeeded') }}
             </p>
-            <p class="mt-1 text-xs text-slate-400">
+            <p
+              v-if="!isCardmarketPreview"
+              class="mt-1 text-xs text-slate-400"
+            >
               {{ $t('referenceMultiSelectHint') }}
             </p>
           </div>
           <div class="flex items-center gap-2">
-            <div class="inline-flex rounded-md border border-slate-700 overflow-hidden text-xs">
+            <div
+              v-if="!isCardmarketPreview"
+              class="inline-flex rounded-md border border-slate-700 overflow-hidden text-xs"
+            >
               <button
                 type="button"
                 class="px-2 py-1"
@@ -210,7 +222,7 @@
         </div>
 
         <div
-          v-if="!preview.screenshotPngBase64"
+          v-if="isCardmarketPreview || !preview.screenshotPngBase64"
           class="flex flex-wrap gap-2 mb-3"
         >
           <button
@@ -227,7 +239,7 @@
 
         <!-- Screenshot mode -->
         <div
-          v-if="mode === 'screenshot' && preview.screenshotPngBase64"
+          v-if="!isCardmarketPreview && mode === 'screenshot' && preview.screenshotPngBase64"
           class="relative overflow-auto max-h-[600px] rounded-lg border border-slate-700 bg-white"
         >
           <div
@@ -270,7 +282,7 @@
 
         <!-- Live HTML mode -->
         <div
-          v-if="mode === 'live'"
+          v-if="!isCardmarketPreview && mode === 'live'"
           class="space-y-2"
         >
           <p class="text-xs text-amber-300">
@@ -322,6 +334,8 @@ const longPressFired = new Set<string>()
 const LONG_PRESS_MS = 500
 
 const canPreview = computed(() => url.value.trim().length > 0 && !loading.value)
+
+const isCardmarketPreview = computed(() => preview.value?.marketplace === 'Cardmarket')
 
 const selectedPriceLabel = computed(() => {
   if (!selectedReference.value)
@@ -500,7 +514,7 @@ function onTouchEnd(_ev: TouchEvent, node: ReferenceRenderedNode) {
 }
 
 function applySelection(selector: string, node: ReferenceRenderedNode | null, extra: boolean) {
-  if (extra) {
+  if (extra && !selector.startsWith('cardmarket:') && !selectedReference.value?.selector.startsWith('cardmarket:')) {
     const candidate = preview.value?.priceCandidates.find(c => c.selector === selector)
     const currency = candidate?.currency ?? node?.currency
     if (!selectedReference.value || selectedReference.value.selector === selector

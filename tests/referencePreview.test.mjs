@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { defaultFilterState } from '../utils/filterWire.ts'
-import { applyReferenceListing, applyReferencePrices, appliedSelectors, cleanSearchTerm, clearReference, displayPriceCandidates, initialPriceSelectors, needsPriceChoice, referenceTotal } from '../utils/referencePreview.ts'
+import { applyManualCardmarketPrice, applyReferenceListing, applyReferencePrices, appliedSelectors, cleanSearchTerm, clearReference, displayPriceCandidates, initialPriceSelectors, needsPriceChoice, referenceTotal } from '../utils/referencePreview.ts'
 
 const preview = {
   url: 'https://www.vinted.de/items/1-iphone',
@@ -20,6 +20,17 @@ const preview = {
   suggestedFilter: { searchTerm: 'Apple iPhone 15 Pro', marketplace: 'Vinted', minPrice: 0, referenceUrl: '', referenceTitle: '', referenceMarketplace: '' },
   viewportWidth: 1, viewportHeight: 1, fullPageHeight: 1, renderedNodes: [],
 }
+
+test('a manual Cardmarket price preserves a custom max and uses the manual selector', () => {
+  const state = { ...defaultFilterState(), referenceUrl: 'https://www.cardmarket.com/en/Pokemon/Products/Singles/151/Charizard-ex-V3-MEW199' }
+  applyManualCardmarketPrice(state, 12.35)
+  assert.equal(state.maxPrice, 13)
+  assert.equal(state.referenceSelector, 'cardmarket:manual')
+  state.maxPrice = 10
+  applyManualCardmarketPrice(state, 15.65)
+  assert.equal(state.maxPrice, 10)
+  assert.equal(state.referencePrice, 15.65)
+})
 
 test('the suggested search term replaces the raw page title', () => {
   const state = { ...defaultFilterState(), searchValue: 'iPhone 15 Pro 256GB blau TOP!!!' }
@@ -138,4 +149,22 @@ test('reloading a saved reference keeps a max the user raised, but follows an un
   const cleared = { ...defaultFilterState(), referencePrice: 640, maxPrice: '' }
   applyReferencePrices(cleared, preview, ['//price'], new Date(0), { keepCustomMax: true })
   assert.equal(cleared.maxPrice, '')
+})
+
+test('Cardmarket metrics with equal prices remain distinct choices and are never summed', () => {
+  const metrics = {
+    ...preview,
+    priceCandidates: [
+      { ...candidate('cardmarket:trend', 'Price trend', 12, 'cardmarket'), isAutoSelected: true },
+      candidate('cardmarket:avg1', '1-day average', 12, 'cardmarket'),
+      candidate('cardmarket:avg7', '7-day average', 10, 'cardmarket'),
+    ],
+  }
+  assert.deepEqual(displayPriceCandidates(metrics).map(c => c.selector), ['cardmarket:trend', 'cardmarket:avg1', 'cardmarket:avg7'])
+  const state = defaultFilterState()
+  applyReferencePrices(state, metrics, ['cardmarket:avg1', 'cardmarket:avg7'])
+  assert.equal(state.referencePrice, 12)
+  assert.equal(state.referenceSelector, 'cardmarket:avg1')
+  assert.deepEqual(state.referenceAdditionalSelectors, [])
+  assert.equal(referenceTotal(metrics, ['cardmarket:trend', 'cardmarket:avg7']), 12)
 })

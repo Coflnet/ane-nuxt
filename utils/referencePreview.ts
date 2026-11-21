@@ -46,7 +46,7 @@ function compareDuplicates(keep: Set<string>) {
 function bestPerPrice(candidates: ReferencePriceCandidate[], keep: Set<string>): ReferencePriceCandidate[] {
   const groups = new Map<string, ReferencePriceCandidate[]>()
   for (const candidate of candidates) {
-    const key = `${candidate.currency}:${candidate.price}`
+    const key = candidate.selector.startsWith('cardmarket:') ? candidate.selector : `${candidate.currency}:${candidate.price}`
     groups.set(key, [...(groups.get(key) ?? []), candidate])
   }
   return [...groups.values()].map(group => [...group].sort(compareDuplicates(keep))[0]!)
@@ -60,7 +60,7 @@ export function displayPriceCandidates(preview: ReferenceListingPreviewResponse,
   const kept = new Set(keep)
   const sorted = bestPerPrice(preview.priceCandidates, kept)
     .sort((a, b) => Number(b.isAutoSelected) - Number(a.isAutoSelected) || b.confidence - a.confidence)
-  const mustShow = sorted.filter(c => kept.has(c.selector) || c.isAutoSelected)
+  const mustShow = sorted.filter(c => kept.has(c.selector) || c.isAutoSelected || c.selector.startsWith('cardmarket:'))
   const room = Math.max(MAX_PRICE_CHIPS - mustShow.length, 0)
   const optional = sorted.filter(c => !mustShow.includes(c)).slice(0, room)
   return sorted.filter(c => mustShow.includes(c) || optional.includes(c))
@@ -82,6 +82,7 @@ function pricedPart(preview: ReferenceListingPreviewResponse, selector: string):
 export function compatibleSelectors(preview: ReferenceListingPreviewResponse, selectors: string[]): string[] {
   const parts = [...new Set(selectors)].map(selector => ({ selector, part: pricedPart(preview, selector) }))
     .filter(entry => entry.part)
+  if (parts[0]?.selector.startsWith('cardmarket:')) return [parts[0].selector]
   const currency = parts[0]?.part?.currency
   return parts.filter(entry => entry.part!.currency === currency).map(entry => entry.selector)
 }
@@ -165,4 +166,27 @@ export function referenceHost(url: string): string {
     return new URL(url).host.replace(/^www\./, '')
   }
   catch { return '' }
+}
+
+/** Only public Cardmarket product pages support the manual card reference fallback. */
+export function isCardmarketProductUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password
+      && ['cardmarket.com', 'www.cardmarket.com'].includes(url.hostname)
+      && /^\/[a-z]{2}\/[^/]+\/Products\/(?:Singles\/[^/]+\/[^/]+|(?!Singles\/)[^/]+\/[^/]+)\/?$/i.test(url.pathname)
+  }
+  catch { return false }
+}
+
+export function applyManualCardmarketPrice(state: Filter, price: number): void {
+  if (!isCardmarketProductUrl(state.referenceUrl) || !Number.isFinite(price) || price <= 0) return
+  if (maxFollowsReference(state)) state.maxPrice = Math.max(1, Math.ceil(price))
+  state.referenceMarketplace = 'Cardmarket'
+  state.referenceSelector = 'cardmarket:manual'
+  state.referenceAdditionalSelectors = []
+  state.referencePrice = price
+  state.referenceCurrency = 'EUR'
+  state.currency = 'EUR'
+  state.referenceLastRefreshedAt = ''
 }

@@ -13,7 +13,7 @@
         name="searchValue"
         autocomplete="off"
         :placeholder="$t('filterTree.looking.placeholder')"
-        :aria-describedby="hint ? 'search-value-hint' : undefined"
+        aria-describedby="search-value-hint"
         class="w-full rounded-lg border border-slate-600 bg-slate-700 py-2.5 pl-4 pr-24 text-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
         @paste="onPaste"
         @change="checkForLink"
@@ -48,12 +48,11 @@
       </div>
     </div>
     <p
-      v-if="hint"
       id="search-value-hint"
       class="mt-1 text-xs text-slate-400"
       aria-live="polite"
     >
-      {{ hint }}
+      {{ hint || $t('filterTree.looking.referenceHelp') }}
     </p>
   </div>
 </template>
