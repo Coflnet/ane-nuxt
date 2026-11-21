@@ -172,9 +172,12 @@ export function referenceHost(url: string): string {
 export function isCardmarketProductUrl(value: string): boolean {
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && !url.port && !url.username && !url.password
-      && ['cardmarket.com', 'www.cardmarket.com'].includes(url.hostname)
-      && /^\/[a-z]{2}\/[^/]+\/Products\/(?:Singles\/[^/]+\/[^/]+|(?!Singles\/)[^/]+\/[^/]+)\/?$/i.test(url.pathname)
+    if (url.protocol !== 'https:' || url.port || url.username || url.password
+      || !['cardmarket.com', 'www.cardmarket.com'].includes(url.hostname)) return false
+    const productIds = url.searchParams.getAll('idProduct')
+    return /^\/[a-z]{2}\/[^/]+\/Products\/(?:Singles\/[^/]+\/[^/]+|(?!Singles\/)[^/]+\/[^/]+)\/?$/i.test(url.pathname)
+      || (/^\/(?:[a-z]{2}\/)?[^/]+\/Products\/?$/i.test(url.pathname)
+        && productIds.length === 1 && /^[1-9]\d*$/.test(productIds[0]!))
   }
   catch { return false }
 }

@@ -32,6 +32,13 @@ test('a manual Cardmarket price preserves a custom max and uses the manual selec
   assert.equal(state.referencePrice, 15.65)
 })
 
+test('a Cardmarket product ID link can use the manual fallback', () => {
+  const state = { ...defaultFilterState(), referenceUrl: 'https://www.cardmarket.com/Magic/Products?idProduct=1' }
+  applyManualCardmarketPrice(state, 2.25)
+  assert.equal(state.referencePrice, 2.25)
+  assert.equal(state.referenceSelector, 'cardmarket:manual')
+})
+
 test('the suggested search term replaces the raw page title', () => {
   const state = { ...defaultFilterState(), searchValue: 'iPhone 15 Pro 256GB blau TOP!!!' }
   applyReferenceListing(state, preview)
