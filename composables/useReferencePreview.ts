@@ -10,6 +10,7 @@ export interface ReferencePreviewRequest {
 /** Loads a reference listing preview; a newer load supersedes an older one. */
 export function useReferencePreview() {
   const apiBase = useApiBaseUrl()
+  const userStore = useUserStore()
   const { t, locale } = useI18n()
   const preview = shallowRef<ReferenceListingPreviewResponse | null>(null)
   const loading = ref(false)
@@ -31,6 +32,7 @@ export function useReferencePreview() {
     try {
       const result = await $fetch<ReferenceListingPreviewResponse>(`${apiBase}/api/reference-listings/preview`, {
         method: 'POST',
+        headers: userStore.token ? { Authorization: `Bearer ${userStore.token}` } : undefined,
         signal: current.signal,
         body: {
           url: input.url,
