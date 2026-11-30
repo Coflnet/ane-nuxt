@@ -25,5 +25,5 @@
 </template>
 
 <script setup lang="ts">
-defineProps({ name: String, icon: String, message: String })
+defineProps({ name: String, icon: { type: String, required: true }, message: String })
 </script>

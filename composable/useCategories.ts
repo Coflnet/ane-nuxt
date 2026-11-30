@@ -21,7 +21,7 @@ export function useCategories() {
   // Internal Service base during SSR, public base in the browser.
   const API_BASE = useApiBaseUrl()
   // Category labels come from the API in the UI language (German fallback for untranslated nodes).
-  const locale = useNuxtApp().$i18n.locale
+  const { locale } = useI18n({ useScope: 'global' })
   const lang = () => categoryLabelLanguage(locale.value)
 
   const topLevelCategories = useState<UnifiedCategory[]>('topLevelCategories', () => [])

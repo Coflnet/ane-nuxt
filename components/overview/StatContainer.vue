@@ -25,7 +25,7 @@ defineProps({
   stat: String,
   iconColorCircle: String,
   iconColor: String,
-  icon: String,
+  icon: { type: String, required: true },
   label: String,
 })
 </script>

@@ -609,7 +609,7 @@ const statsOpen = ref(false)
 const statsLoading = ref(false)
 const pendingSaves = ref(0)
 // Review only the immutable archived copy, fetched with the reviewer's existing bearer.
-const photoSrc = reactive<Record<string, string>>({ a: '', b: '' })
+const photoSrc = reactive<Record<'a' | 'b', string>>({ a: '', b: '' })
 // Loading includes browser decode, not just fetching an archived blob.
 const photoLoading = reactive<Record<string, boolean>>({ a: false, b: false })
 const photosReady = computed(() => !!photoSrc.a && !!photoSrc.b && !photoLoading.a && !photoLoading.b)

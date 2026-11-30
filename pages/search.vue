@@ -2847,7 +2847,7 @@ function applyPriceFilter(bound: 'min' | 'max') {
   const key = `price_${bound}`
   const query = { ...queryWithoutKeys(key), price_currency: selectedPriceCurrency.value } as Record<string, string | string[]>
   const amount = bound === 'min' ? priceFilterMin.value : priceFilterMax.value
-  if (Number.isFinite(amount) && amount >= 0) query[key] = String(amount)
+  if (typeof amount === 'number' && Number.isFinite(amount) && amount >= 0) query[key] = String(amount)
   router.push({ query })
 }
 

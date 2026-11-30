@@ -239,7 +239,7 @@
               </div>
             </div>
             <div
-              v-if="recordedCurrency && priceStats && priceStats.daysOfData > 1"
+              v-if="recordedCurrency && priceStats && (priceStats.daysOfData ?? 0) > 1"
               class="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50"
             >
               <div class="text-slate-500 text-xs uppercase font-bold mb-1">
@@ -1093,7 +1093,8 @@ const priceStats = computed<PriceHistoryStats | null>(() => {
   const stats = currentHistory.value?.stats
   return recordedCurrency.value && stats?.currency === recordedCurrency.value ? stats : null
 })
-const formatRecordedPrice = (amount: number) => formatHistoryPrice(amount, recordedCurrency.value, locale.value)
+const formatRecordedPrice = (amount: number | undefined) =>
+  amount === undefined ? '—' : formatHistoryPrice(amount, recordedCurrency.value, locale.value)
 
 // Localized names, case page link and other language editions. The endpoint exists only on a deployed
 // API of this version: a 404 or any error simply leaves the section out. The case marker itself

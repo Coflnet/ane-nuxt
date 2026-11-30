@@ -464,10 +464,10 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function loadEntitlements(requestToken: string) {
-    const headers = { Authorization: `Bearer ${requestToken}` }
+    const options = { composable: '$fetch' as const, headers: { Authorization: `Bearer ${requestToken}` }, timeout: ENTITLEMENT_TIMEOUT_MS }
     const [subscriptions, effectiveAccess] = await Promise.allSettled([
-      getSubscription({ composable: '$fetch', headers, timeout: ENTITLEMENT_TIMEOUT_MS }),
-      fetchAccess(headers),
+      getSubscription(options),
+      getAccess(options),
     ])
     if (token.value !== requestToken) return
 
@@ -490,10 +490,6 @@ export const useUserStore = defineStore('user', () => {
       ?? active.find(subscription => subscription.product === 'collector') ?? active[0] ?? null
     subscriptionStartDate.value = currentPlan.value?.createdAt ?? ''
     noPremium.value = currentPlan.value === null && accessTier(access.value) === 'free'
-  }
-
-  function fetchAccess(headers: { Authorization: string }): Promise<AccessInfo> {
-    return getAccess({ composable: '$fetch', headers, timeout: ENTITLEMENT_TIMEOUT_MS })
   }
 
   function getTimeTillSubscriptionRenewal(startDateString: string) {
