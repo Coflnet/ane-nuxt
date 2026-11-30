@@ -64,8 +64,8 @@
           class="flex min-w-0 flex-1 items-center gap-3 hover:opacity-90"
         >
           <img
-            v-if="offer.imageUrls?.[0]"
-            :src="offer.imageUrls[0]"
+            v-if="previewPhoto(offer)"
+            :src="previewPhoto(offer)"
             :alt="offer.title ?? ''"
             loading="lazy"
             class="size-12 shrink-0 rounded-lg bg-slate-700 object-cover"
@@ -187,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import type { ClientModelStoredListing as StoredListing } from '~/src/api-client'
+import type { PreviewListing as StoredListing } from '~/types/FilterType'
 import { emptyStateKind, offerTotal, raiseMaxTo } from '~/utils/overCapOffers'
 import { useFormat } from '~/composable/useFormat'
 
@@ -230,6 +230,10 @@ defineEmits<{
 const { locale, t } = useI18n()
 const raiseTo = computed(() => raiseMaxTo(props.aboveMax, props.maxPrice))
 const showAboveMax = computed(() => props.enabled && props.done && !props.loading && !props.error && props.aboveMax.length > 0)
+
+function previewPhoto(offer: StoredListing) {
+  return (props.styleMode ? offer.matchedStylePhoto?.url : undefined) ?? offer.imageUrls?.[0]
+}
 const countText = computed(() => {
   if (props.offers.length) return t('filterTree.offers.count', { count: props.offers.length }, props.offers.length)
   if (emptyStateKind(props.aboveMax.length) === 'emptyAboveMax') return t('filterTree.offers.emptyAboveMax', { count: props.aboveMax.length }, props.aboveMax.length)

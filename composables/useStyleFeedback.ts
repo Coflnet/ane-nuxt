@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
-import type { ClientModelStoredListing as StoredListing } from '~/src/api-client'
+import type { PreviewListing as StoredListing } from '~/types/FilterType'
 
 interface StyleExample {
   emb: number[]
@@ -38,6 +38,7 @@ function isTrustedExample(example: ExampleResponse, listing: StoredListing): boo
   const sourceImage = new URL(example.sourceImageUrl)
   return !!example.emb?.length && !!example.provenance
     && example.sourceListingId === listing.id && example.sourcePlatform === listing.platform
+    && (!listing.matchedStylePhoto || example.sourceImageUrl === listing.matchedStylePhoto.url)
     && example.sourceImageUrl.length <= 2048 && sourceImage.protocol === 'https:'
     && !sourceImage.username && !sourceImage.password
 }
@@ -92,7 +93,7 @@ export function useStyleFeedback(options: StyleFeedbackOptions) {
         method: 'POST',
         signal: current.signal,
         headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: { listingId: listing.id, platform: listing.platform, photoIndex: 0 },
+        body: { listingId: listing.id, platform: listing.platform, photoIndex: listing.matchedStylePhoto?.index ?? 0 },
       })
       if (request !== current || current.signal.aborted || reference !== visual.value) return
       if (!isTrustedExample(example, listing)) throw new Error('Invalid example')

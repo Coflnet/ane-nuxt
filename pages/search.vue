@@ -1565,9 +1565,10 @@ function routeHasSearchQuery(query: typeof route.query): boolean {
 }
 
 // Track previous query params to detect server-side filter changes that need a re-fetch
-const prevQuery = reactive({ includeIndividualOffers: false, includePartOffers: false, q: '' as string | undefined, category: '' as string | undefined, condition: '' as string | undefined, price_min: '' as string | undefined, price_max: '' as string | undefined, attrs: '' as string | undefined, sort: '' as string | undefined, max_distance: '' as string | undefined, country: '', platforms: '', price_currency: '', store: '' })
+const prevQuery = reactive({ includeIndividualOffers: false, includePartOffers: false, exactCode: false, q: '' as string | undefined, category: '' as string | undefined, condition: '' as string | undefined, price_min: '' as string | undefined, price_max: '' as string | undefined, attrs: '' as string | undefined, sort: '' as string | undefined, max_distance: '' as string | undefined, country: '', platforms: '', price_currency: '', store: '' })
 
 function syncPrevQuery() {
+  prevQuery.exactCode = route.query.exactCode === 'true'
   prevQuery.includeIndividualOffers = includeIndividualOffers.value
   prevQuery.includePartOffers = includePartOffers.value
   prevQuery.q = route.query.q ? String(route.query.q) : ''
@@ -2373,6 +2374,7 @@ function localizeAttrValue(attrKey: string, value: string): string {
 function buildSearchParams(offset = 0) {
   const params: Record<string, string | number | string[]> = { offset, limit: PAGE_SIZE, priceCurrency: selectedPriceCurrency.value }
   if (searchQuery.value) params.query = searchQuery.value
+  if (searchQuery.value && route.query.exactCode === 'true') params.exactCode = 'true'
   if (includePartOffers.value) params.includePartOffers = 'true'
   if (includeIndividualOffers.value) params.includeIndividualOffers = 'true'
   // Category values: the API only matches the German taxonomy label, so send that
@@ -2857,7 +2859,11 @@ function clearPriceFilter() {
 }
 
 function onSearch(query: string) {
-  router.push({ query: { ...searchRouteQuery(query, includePartOffers.value, includeIndividualOffers.value), ...(route.query.price_currency ? { price_currency: selectedPriceCurrency.value } : {}) } })
+  const keepExactCode = route.query.exactCode === 'true' && !!query.trim() && query.trim() === route.query.q
+  router.push({ query: { ...searchRouteQuery(query, includePartOffers.value, includeIndividualOffers.value),
+    ...(keepExactCode ? { exactCode: 'true' } : {}),
+    ...(route.query.price_currency ? { price_currency: selectedPriceCurrency.value } : {}),
+  } })
 }
 
 function onSearchCategorySelect(slug: string) {
@@ -2873,6 +2879,7 @@ watch(() => route.query, () => {
     // Detect if server-side filter params changed (search, category, condition, price, sort, distance, or attributes)
     const currentPlatforms = selectedPlatforms.value.join(',')
     const currentQ = route.query.q ? String(route.query.q) : ''
+    const currentExactCode = route.query.exactCode === 'true'
     const currentCategory = route.query.category ? String(route.query.category) : ''
     const currentCondition = route.query.condition ? String(route.query.condition) : ''
 
@@ -2888,13 +2895,14 @@ watch(() => route.query, () => {
       .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
       .join('&')
 
-    const queryChanged = includeIndividualOffers.value !== prevQuery.includeIndividualOffers || includePartOffers.value !== prevQuery.includePartOffers || currentQ !== prevQuery.q || currentCategory !== prevQuery.category || currentCondition !== prevQuery.condition || currentPriceMin !== prevQuery.price_min || currentPriceMax !== prevQuery.price_max || currentAttrs !== prevQuery.attrs || currentSort !== prevQuery.sort || currentMaxDistance !== prevQuery.max_distance || currentCountry !== prevQuery.country || currentPlatforms !== prevQuery.platforms || selectedStore.value !== prevQuery.store || selectedPriceCurrency.value !== prevQuery.price_currency
+    const queryChanged = currentExactCode !== prevQuery.exactCode || includeIndividualOffers.value !== prevQuery.includeIndividualOffers || includePartOffers.value !== prevQuery.includePartOffers || currentQ !== prevQuery.q || currentCategory !== prevQuery.category || currentCondition !== prevQuery.condition || currentPriceMin !== prevQuery.price_min || currentPriceMax !== prevQuery.price_max || currentAttrs !== prevQuery.attrs || currentSort !== prevQuery.sort || currentMaxDistance !== prevQuery.max_distance || currentCountry !== prevQuery.country || currentPlatforms !== prevQuery.platforms || selectedStore.value !== prevQuery.store || selectedPriceCurrency.value !== prevQuery.price_currency
 
     if (queryChanged || !hasSearched.value) {
       performSearch()
     }
 
     prevQuery.includeIndividualOffers = includeIndividualOffers.value
+    prevQuery.exactCode = currentExactCode
     prevQuery.includePartOffers = includePartOffers.value
     prevQuery.price_min = currentPriceMin
     prevQuery.price_max = currentPriceMax

@@ -218,7 +218,7 @@ test('style upload sends the mode, suggests an editable canonical type and autom
   await settle()
   assert.equal(field.pending[0].options.body.mode, 'style')
   assert.equal(field.events.filter(([event]) => event === 'ready').at(-1)[1], false)
-  field.pending[0].resolve({ emb: [1, 0], provenance: proof, suggestedGarmentType: 'jacket' })
+  field.pending[0].resolve({ emb: [1, 0], provenance: proof, suggestedGarmentType: 'jacket', brand: 'Wrangler' })
   await attempt
   await nextTick()
   assert.equal(field.state.garmentType.value, 'jacket')
@@ -293,10 +293,11 @@ test('a new reference image clears previous style preferences', async () => {
   field.stop()
 })
 
-test('saved style reference is ready on reload and its type stays editable', async () => {
-  const raw = { ...JSON.parse(previous), mode: 'style', garmentType: 'jacket', provenance: proof }
+test('saved style reference is ready on reload and its type and brand stay editable', async () => {
+  const raw = { ...JSON.parse(previous), mode: 'style', garmentType: 'jacket', brand: 'Wrangler', provenance: proof }
   const field = await createFilter(JSON.stringify(raw), 'collector', true)
   assert.equal(field.events.filter(([event]) => event === 'ready').at(-1)[1], true)
+  assert.equal(field.state.brand.value, 'Wrangler')
   field.state.garmentType.value = ''
   await nextTick()
   assert.equal(field.events.filter(([event]) => event === 'ready').at(-1)[1], false)
@@ -304,6 +305,12 @@ test('saved style reference is ready on reload and its type stays editable', asy
   await nextTick()
   assert.equal(field.events.filter(([event]) => event === 'ready').at(-1)[1], true)
   assert.equal(JSON.parse(field.props.modelValue).garmentType, 'coat')
+  field.state.brand.value = ' Levi Strauss '
+  await nextTick()
+  assert.equal(JSON.parse(field.props.modelValue).brand, 'Levi Strauss')
+  field.state.brand.value = ' '
+  await nextTick()
+  assert.equal('brand' in JSON.parse(field.props.modelValue), false)
   field.stop()
 })
 

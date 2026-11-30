@@ -85,6 +85,9 @@ export default defineNuxtConfig({
   // inline: its `nuxt/app` imports must resolve through Nuxt's build aliases, not Node
   build: { transpile: ['@hey-api/client-nuxt'] },
 
+  // Discover the lazy scanner dependency at dev startup so the first upload stays in the current page.
+  vite: { optimizeDeps: { include: ['zxing-wasm/reader'] } },
+
   routeRules: {
     '/': { prerender: prerenderMarketingRoutes },
     '/blog/**': { prerender: prerenderMarketingRoutes },

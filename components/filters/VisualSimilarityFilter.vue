@@ -175,6 +175,56 @@
               :placeholder="$t('styleSearch.sizeHint')"
             >
           </div>
+          <div class="col-span-2 mt-3">
+            <label
+              for="style-brand"
+              class="block text-sm mb-1"
+            >{{ $t('styleSearch.brand') }}</label>
+            <input
+              id="style-brand"
+              v-model="brand"
+              class="w-full bg-dark border border-secondary rounded p-2"
+              :placeholder="$t('styleSearch.brandHint')"
+              autocomplete="off"
+              maxlength="80"
+            >
+          </div>
+          <div class="col-span-2 mt-3">
+            <label
+              for="style-pattern"
+              class="mb-1 block text-sm"
+            >{{ $t('styleSearch.pattern') }}</label>
+            <select
+              id="style-pattern"
+              v-model="pattern"
+              class="w-full rounded border border-secondary bg-dark p-2"
+            >
+              <option value="">
+                {{ $t('styleSearch.anyPattern') }}
+              </option>
+              <option
+                v-for="(label, value) in patternLabels"
+                :key="value"
+                :value="value"
+              >
+                {{ $t(`styleSearch.patterns.${label}`) }}
+              </option>
+            </select>
+            <button
+              v-if="suggestedPattern && pattern !== suggestedPattern"
+              type="button"
+              class="mt-1 text-sm text-indigo-300 underline"
+              @click="pattern = suggestedPattern"
+            >
+              {{ $t('styleSearch.useSuggestedPattern', { pattern: $t(`styleSearch.patterns.${patternLabels[suggestedPattern]}`) }) }}
+            </button>
+            <p
+              v-if="pattern"
+              class="mt-1 text-xs text-slate-400"
+            >
+              {{ $t('styleSearch.patternHint') }}
+            </p>
+          </div>
           <details class="mt-3 col-span-2">
             <summary class="cursor-pointer text-sm">
               {{ $t('styleSearch.moreOptions') }}
@@ -335,6 +385,24 @@ onMounted(() => {
 const garmentTypes = ['jacket', 'coat', 'dress', 'shirt', 'tshirt', 'sweatshirt', 'sweater', 'trousers', 'jeans', 'shorts', 'skirt', 'shoes', 'boots', 'bag'] as const
 const garmentType = ref('')
 const size = ref('')
+const brand = ref('')
+const patternLabels = {
+  'plain': 'plain',
+  'striped': 'striped',
+  'checked': 'checked',
+  'floral': 'floral',
+  'camouflage': 'camouflage',
+  'animal print': 'animalPrint',
+  'knit pattern': 'knitPattern',
+  'polka dot': 'polkaDot',
+  'graphic print': 'graphicPrint',
+  'tie-dye': 'tieDye',
+  'colour block': 'colourBlock',
+} as const
+type Pattern = keyof typeof patternLabels
+const isPattern = (value: unknown): value is Pattern => typeof value === 'string' && Object.hasOwn(patternLabels, value)
+const pattern = ref<Pattern | ''>('')
+const suggestedPattern = ref<Pattern | ''>('')
 const savedStyle = ref(false)
 const isStyle = computed(() => props.styleMode || savedStyle.value)
 const sourceDataUrl = ref('')
@@ -358,6 +426,8 @@ interface Payload {
   mode?: 'style'
   garmentType?: string
   size?: string
+  brand?: string
+  pattern?: Pattern
   threshold: number
   emb: number[]
   thumb: string
@@ -393,6 +463,9 @@ function loadFromValue(raw: string) {
     savedStyle.value = p.mode === 'style'
     garmentType.value = p.garmentType ?? ''
     size.value = p.size ?? ''
+    brand.value = typeof p.brand === 'string' ? p.brand : ''
+    pattern.value = isPattern(p.pattern) ? p.pattern : ''
+    suggestedPattern.value = ''
     embedding.value = p.emb ?? []
     thumbBase64.value = p.thumb ?? ''
     thumbMime.value = p.thumbMime ?? 'image/jpeg'
@@ -409,7 +482,16 @@ watch(() => props.modelValue, loadFromValue, { immediate: true })
 function serializedPayload() {
   if (!hasEmbedding.value) return ''
   const payload: Payload = {
-    ...(isStyle.value ? { ...(examples.value.length ? { examples: examples.value } : {}), mode: 'style' as const, garmentType: garmentType.value, ...(size.value.trim() ? { size: size.value.trim() } : {}) } : {}),
+    ...(isStyle.value
+      ? {
+          ...(examples.value.length ? { examples: examples.value } : {}),
+          mode: 'style' as const,
+          garmentType: garmentType.value,
+          ...(size.value.trim() ? { size: size.value.trim() } : {}),
+          ...(brand.value.trim() ? { brand: brand.value.trim() } : {}),
+          ...(pattern.value ? { pattern: pattern.value } : {}),
+        }
+      : {}),
     threshold: threshold.value,
     emb: embedding.value,
     thumb: thumbBase64.value,
@@ -423,7 +505,7 @@ function emitPayload() {
   emit('update:modelValue', serializedPayload())
 }
 
-watch([threshold, garmentType, size], emitPayload)
+watch([threshold, garmentType, size, brand, pattern], emitPayload)
 watch(() => !preparing.value && !error.value && !cropPending.value && (isStyle.value ? hasEmbedding.value && !!provenance.value && !!garmentType.value : !hasEmbedding.value || !!provenance.value), ready => emit('ready', ready), { immediate: true })
 
 function cancelPreparation() {
@@ -446,6 +528,9 @@ function resetImage() {
   sourceFile.value = null
   crop.value = null
   cropPending.value = false
+  brand.value = ''
+  pattern.value = ''
+  suggestedPattern.value = ''
 }
 
 function clear() {
@@ -498,6 +583,7 @@ async function prepareImage(file: File, selectedCrop: typeof crop.value = null) 
   cancelPreparation()
   const current = new AbortController()
   preparation = current
+  suggestedPattern.value = ''
   pendingFile.value = file
   try {
     preparing.value = true
@@ -508,7 +594,7 @@ async function prepareImage(file: File, selectedCrop: typeof crop.value = null) 
 
     // Ask backend to embed it (single CLIP call, stored on the filter)
     const apiToken = userStore.token ? `Bearer ${userStore.token}` : ''
-    const res = await $fetch<Partial<Payload> & { embedding?: number[], suggestedGarmentType?: string }>(
+    const res = await $fetch<Partial<Payload> & { embedding?: number[], suggestedGarmentType?: string, suggestedPattern?: { label: string, confidence: number } }>(
       `${apiBase}/api/filters/visual-similarity/prepare`,
       {
         method: 'POST',
@@ -534,6 +620,7 @@ async function prepareImage(file: File, selectedCrop: typeof crop.value = null) 
     embedding.value = emb
     provenance.value = res.provenance
     if (!garmentType.value && garmentTypes.includes(res.suggestedGarmentType as typeof garmentTypes[number])) garmentType.value = res.suggestedGarmentType!
+    if (isStyle.value && isPattern(res.suggestedPattern?.label)) suggestedPattern.value = res.suggestedPattern.label
     cropPending.value = false
     pendingFile.value = null
     emitPayload()

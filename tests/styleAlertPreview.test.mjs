@@ -187,6 +187,25 @@ test('style preferences are bounded and a changed reference ignores late feedbac
   assert.equal(field.visual.value, 'new reference')
 })
 
+test('feedback uses the displayed style match photo and rejects a different resolved source', async () => {
+  const field = feedback()
+  const before = field.visual.value
+  const matched = { ...listing, matchedStylePhoto: { index: 1, url: 'https://images.example.test/matched.jpg' } }
+  const source = { emb: [0, 1], provenance: proof, sourceListingId: listing.id, sourcePlatform: listing.platform }
+
+  const changed = field.addFeedback(matched, true)
+  assert.deepEqual(field.requests[0].options.body, { listingId: listing.id, platform: listing.platform, photoIndex: 1 })
+  field.requests[0].resolve({ ...source, sourceImageUrl: 'https://images.example.test/reordered.jpg' })
+  await changed
+  assert.equal(field.visual.value, before)
+  assert.equal(field.failure.value.listing, matched)
+
+  const same = field.addFeedback(matched, true)
+  field.requests[1].resolve({ ...source, sourceImageUrl: matched.matchedStylePhoto.url })
+  await same
+  assert.equal(JSON.parse(field.visual.value).examples[0].sourceImageUrl, matched.matchedStylePhoto.url)
+})
+
 test('feedback failure preserves serialized input and permits retry', async () => {
   const field = feedback()
   const before = field.visual.value

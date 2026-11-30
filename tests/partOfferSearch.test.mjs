@@ -89,6 +89,30 @@ test('a flag-only shared link searches and false or malformed flags keep normal 
   finally { state.stop() }
 })
 
+test('exact photo codes survive filtering and same-text submit, then clear on a replacement search', async () => {
+  const q = '04003773013235'
+  const state = searchState({ q, exactCode: 'true' })
+  try {
+    assert.equal(state.buildSearchParams().exactCode, 'true')
+    state.toggleFilter('includeIndividualOffers', 'true')
+    await nextTick()
+    assert.equal(state.requests.at(-1).exactCode, 'true')
+    state.onSearch(` ${q} `)
+    await nextTick()
+    assert.equal(state.route.query.exactCode, 'true')
+    state.onSearch('Knipex pliers')
+    await nextTick()
+    assert.equal(state.requests.at(-1).exactCode, undefined)
+    state.route.query = { q, exactCode: 'true' }
+    await nextTick()
+    assert.equal(state.requests.at(-1).exactCode, 'true')
+    state.route.query = { q }
+    await nextTick()
+    assert.equal(state.requests.at(-1).exactCode, undefined)
+  }
+  finally { state.stop() }
+})
+
 test('the explicit parts catalogue link carries editable form text and includes individual offers', async () => {
   const parts = await readFile(new URL('../pages/parts.vue', import.meta.url), 'utf8')
   const expression = parts.match(/data-testid="parts-individual-offers"/)

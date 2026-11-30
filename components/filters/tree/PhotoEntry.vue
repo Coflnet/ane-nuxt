@@ -20,40 +20,24 @@
     </div>
 
     <template v-if="!lane">
-      <p
-        v-if="checkingPlan"
-        class="mt-2 text-sm text-slate-400"
-      >
-        {{ $t('loading') }}
-      </p>
-      <div
-        v-else-if="!hasCollectorPlan"
-        class="mt-2 text-sm text-slate-300"
-      >
-        <p>{{ $t('visualSimilarity.collectorRequired') }}</p>
-        <NuxtLink
-          :to="localePath('/subscriptions')"
-          class="mt-1 inline-block text-indigo-300 underline"
-        >
-          {{ $t('pricing.plans.collector.name') }}
-        </NuxtLink>
-      </div>
       <label
-        v-else-if="!pendingFile"
-        class="mt-2 flex min-h-24 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-slate-600 p-4 text-center text-sm text-slate-300 focus-within:ring-2 focus-within:ring-indigo-400 hover:border-slate-500"
+        class="mt-2 flex cursor-pointer items-center rounded-lg text-sm focus-within:ring-2 focus-within:ring-indigo-400"
+        :class="pendingFile ? 'min-h-10 text-indigo-300 underline' : 'min-h-24 justify-center border-2 border-dashed border-slate-600 p-4 text-center text-slate-300 hover:border-slate-500'"
+        @dragover.prevent
+        @drop.prevent="selectPhoto($event.dataTransfer?.files[0])"
       >
-        {{ $t('filterTree.photo.choose') }}
+        {{ $t(pendingFile ? 'filterTree.photo.chooseAnother' : 'filterTree.photo.choose') }}
         <input
           type="file"
           accept="image/*"
           class="sr-only"
           data-testid="photo-entry-file"
-          :aria-label="$t('filterTree.photo.choose')"
+          :aria-label="$t(pendingFile ? 'filterTree.photo.chooseAnother' : 'filterTree.photo.choose')"
           @change="onFileSelected"
         >
       </label>
       <div
-        v-else
+        v-if="pendingFile"
         class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center"
       >
         <img
@@ -61,29 +45,78 @@
           alt=""
           class="size-24 shrink-0 rounded-lg object-cover"
         >
-        <fieldset class="min-w-0 flex-1">
-          <legend class="mb-2 text-sm text-slate-200">
-            {{ $t('filterTree.photo.question') }}
-          </legend>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              data-testid="photo-lane-style"
-              class="min-h-11 rounded-lg bg-purple-500/20 px-3 py-2 text-sm text-purple-300 hover:bg-purple-500/30"
-              @click="choose('style')"
+        <div class="min-w-0 flex-1 space-y-3">
+          <div
+            aria-live="polite"
+            class="text-sm text-slate-300"
+          >
+            <p v-if="scanStatus === 'scanning'">
+              {{ $t('filterTree.photo.scanningCode') }}
+            </p>
+            <p v-else-if="scanStatus === 'empty'">
+              {{ $t('filterTree.photo.noCode') }}
+            </p>
+            <p v-else-if="scanStatus === 'failed'">
+              {{ $t('filterTree.photo.scanFailed') }}
+            </p>
+            <div
+              v-else-if="productCodes.length"
+              class="flex flex-wrap gap-2"
             >
-              {{ $t('filterTree.photo.clothing') }}
-            </button>
-            <button
-              type="button"
-              data-testid="photo-lane-other"
-              class="min-h-11 rounded-lg bg-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-600"
-              @click="choose('other')"
-            >
-              {{ $t('filterTree.photo.other') }}
-            </button>
+              <NuxtLink
+                v-for="code in productCodes"
+                :key="code"
+                :to="localePath({ path: '/search', query: { q: code, exactCode: 'true' } })"
+                :prefetch="false"
+                class="inline-flex min-h-11 items-center rounded-lg bg-indigo-500/20 px-3 py-2 font-medium text-indigo-200 hover:bg-indigo-500/30"
+                data-testid="photo-product-code-search"
+              >
+                {{ $t('filterTree.photo.searchCode', { code }) }}
+              </NuxtLink>
+            </div>
           </div>
-        </fieldset>
+          <p
+            v-if="checkingPlan"
+            class="text-sm text-slate-400"
+          >
+            {{ $t('loading') }}
+          </p>
+          <div
+            v-else-if="!hasCollectorPlan"
+            class="text-sm text-slate-300"
+          >
+            <p>{{ $t('visualSimilarity.collectorRequired') }}</p>
+            <NuxtLink
+              :to="localePath('/subscriptions')"
+              class="mt-1 inline-block text-indigo-300 underline"
+            >
+              {{ $t('pricing.plans.collector.name') }}
+            </NuxtLink>
+          </div>
+          <fieldset v-else>
+            <legend class="mb-2 text-sm text-slate-200">
+              {{ $t('filterTree.photo.question') }}
+            </legend>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                data-testid="photo-lane-style"
+                class="min-h-11 rounded-lg bg-purple-500/20 px-3 py-2 text-sm text-purple-300 hover:bg-purple-500/30"
+                @click="choose('style')"
+              >
+                {{ $t('filterTree.photo.clothing') }}
+              </button>
+              <button
+                type="button"
+                data-testid="photo-lane-other"
+                class="min-h-11 rounded-lg bg-slate-700 px-3 py-2 text-sm text-slate-200 hover:bg-slate-600"
+                @click="choose('other')"
+              >
+                {{ $t('filterTree.photo.other') }}
+              </button>
+            </div>
+          </fieldset>
+        </div>
       </div>
     </template>
 
@@ -145,6 +178,8 @@ const hasCollectorPlan = computed(() => !checkingPlan.value && userStore.effecti
 const pendingFile = shallowRef<File | null>(null)
 const handedFile = shallowRef<File | null>(null)
 const previewUrl = ref('')
+const scanStatus = ref<'idle' | 'scanning' | 'found' | 'empty' | 'failed'>('idle')
+const productCodes = ref<string[]>([])
 
 async function loadPlan() {
   checkingPlan.value = true
@@ -162,15 +197,33 @@ async function loadPlan() {
 function setPreview(file: File | null) {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   previewUrl.value = file ? URL.createObjectURL(file) : ''
+  productCodes.value = []
+  scanStatus.value = 'idle'
 }
 
 function onFileSelected(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
+  void selectPhoto(file)
+}
+
+async function selectPhoto(file?: File) {
+  if (!file || (file.type && !file.type.startsWith('image/'))) return
   pendingFile.value = file
   setPreview(file)
+  const url = previewUrl.value
+  scanStatus.value = 'scanning'
+  try {
+    const { scanProductPhoto } = await import('~/utils/productCodePhoto')
+    const codes = await scanProductPhoto(url)
+    if (previewUrl.value !== url) return
+    productCodes.value = codes
+    scanStatus.value = codes.length ? 'found' : 'empty'
+  }
+  catch {
+    if (previewUrl.value === url) scanStatus.value = 'failed'
+  }
 }
 
 /** The lane decides how the photo is prepared, so it is handed over only after the answer. */

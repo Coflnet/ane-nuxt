@@ -1,4 +1,10 @@
+import type { ClientModelStoredListing } from '~/src/api-client'
+
 export type TargetType = 'Unknown' | 'FireBase' | 'DiscordWebhook' | 'Email' | 'WhatsApp'
+
+export type PreviewListing = ClientModelStoredListing & {
+  matchedStylePhoto?: { index: number, url: string }
+}
 
 export interface TopFilter {
   name: string
