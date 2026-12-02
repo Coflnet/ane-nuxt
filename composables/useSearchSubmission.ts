@@ -1,6 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 
 export function createSearchSubmissionId() {
+  if (globalThis.navigator?.webdriver) return
   const uuid = globalThis.crypto?.randomUUID?.()
   return uuid ? `${new Date().toISOString().slice(0, 10)}.${uuid}` : undefined
 }

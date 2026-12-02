@@ -10,6 +10,13 @@ const productSource = await readFile(new URL('../components/product/ProductSearc
 const homeSource = await readFile(new URL('../pages/index.vue', import.meta.url), 'utf8')
 const idPattern = /^\d{4}-\d{2}-\d{2}\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
+test('automated browser searches have no demand marker', () => {
+  const source = handoffSource.split('export function useSearchSubmission()')[0]
+  const createId = new Function('globalThis', stripTypeScriptTypes(source).replace(/^export /gm, '') + '\nreturn createSearchSubmissionId()')
+  assert.equal(createId({ navigator: { webdriver: true }, crypto: globalThis.crypto }), undefined)
+  assert.match(createId({ navigator: { webdriver: false }, crypto: globalThis.crypto }), idPattern)
+})
+
 test('a submitted route hands off one dated ID without placing it in navigation or history', async () => {
   const component = {}
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component }, { path: '/search', component }] })
