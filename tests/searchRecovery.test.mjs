@@ -50,7 +50,7 @@ test('explicit budgets remain exact outside the observed range and an emptied fi
   assert.equal(state.route.query.price_currency, 'SEK')
 })
 
-async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' }, deferReady = false, buildParams) {
+async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' }, deferReady = false, buildParams, submissionId) {
   const route = reactive({ query: { ...query } })
   const requests = [], boundsRequests = [], readyCallbacks = []
   const initialData = ref(null), initialError = ref(null), initialLoading = ref(true)
@@ -60,6 +60,7 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
     apiClient: { getConfig: () => ({ baseURL: 'https://fixture.invalid' }) },
     $fetch: (url, options) => new Promise((resolve, reject) => boundsRequests.push({ url, ...options, resolve, reject })), zipResolving: ref(false), selectedCategory: ref(''),
     routeHasSearchQuery: () => true,
+    takeSearchSubmission: () => submissionId,
     buildSearchParams: offset => buildParams ? buildParams(route.query, offset) : { ...route.query },
     fetchTopLevelCategories: async () => {}, ensureGermanLabels: async () => {}, syncPrevQuery: () => {},
     loadingMore: ref(false), manualLoading: ref(false), searchError: ref(false), hasSearched: ref(false),
@@ -86,14 +87,14 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
   state.selectedMinPrice = computed(() => route.query.minPrice)
   state.selectedMaxPrice = computed(() => route.query.maxPrice)
   state.attributeBuckets = ref({})
-  const initialStart = source.indexOf('const { data: initialSearch,')
+  const initialStart = source.indexOf('let initialSubmissionId =')
   const initialEnd = source.indexOf('// Compute available category buckets', initialStart)
   const block = source.slice(initialStart, initialEnd)
-  const seq = source.match(/let searchSeq = 0/)[0]
+  const seq = source.match(/let searchSeq = 0\nlet retrySubmissionId[^\n]*/)[0]
   const measurementValidation = source.match(/const invalidMeasurementRange = computed\([^\n]+/)[0]
   const boundsState = source.match(/\/\/ Independent price bounds state[\s\S]*?\/\/ Battery range filter state/)?.[0].replace('// Battery range filter state', '') || ''
   const boundsFunctions = ['resetPriceBounds', 'loadPriceBounds'].map(name => source.match(new RegExp(`(?:async )?function ${name}\\([\\s\\S]*?\\n}`))?.[0] || `function ${name}() {}`).join('\n')
-  const code = `${boundsState}; ${boundsFunctions}; ${seq}; ${measurementValidation}; ${block}; ${functionSource('performSearch')}; ${functionSource('applySearchResponse')}; return { performSearch, loading, loadPriceBounds }`
+  const code = `${boundsState}; ${boundsFunctions}; ${seq}; ${measurementValidation}; ${block}; ${functionSource('performSearch')}; ${functionSource('applySearchResponse')}; return { performSearch, loading, loadPriceBounds, retry: () => performSearch(false, retrySubmissionId) }`
   const effects = effectScope()
   const actions = effects.run(() => new Function('state', `with (state) { ${stripTypeScriptTypes(`function setup() { ${code} }`).replaceAll('import.meta.server', 'false').replaceAll('import.meta.client', 'true')}; return setup(); }`)(state))
   await nextTick()
@@ -512,4 +513,30 @@ test('actual scroll observer waits for explicit retry after pagination failure',
   searchError.value = false
   observerCallback([{ isIntersecting: true }])
   assert.equal(calls, 1)
+})
+
+test('zero-result submissions and retries keep their ID, while price bounds, filters and pagination omit it', async () => {
+  const id = '2026-12-02.72fbb2f1-bbea-41cb-be37-c7bfee59912d'
+  const page = await lifecycle({ query: 'camera', priceCurrency: 'EUR' }, false, undefined, id)
+  try {
+    assert.equal(page.requests[0].query.submissionId, id)
+    page.requests[0].reject(new Error('fixture transient failure'))
+    await nextTick()
+    const retry = page.retry()
+    assert.equal(page.requests[1].query.submissionId, id)
+    page.requests[1].resolve({ priceCurrency: 'EUR', products: [], total: 0 })
+    await retry
+    await nextTick()
+    assert.equal(page.totalResults.value, 0)
+    assert.equal(page.boundsRequests[0].query.submissionId, undefined)
+    const filtered = page.performSearch()
+    assert.equal(page.requests[2].query.submissionId, undefined)
+    page.requests[2].resolve({ priceCurrency: 'EUR', products: [], total: 0 })
+    await filtered
+    const appended = page.performSearch(true)
+    assert.equal(page.requests[3].query.submissionId, undefined)
+    page.requests[3].resolve({ priceCurrency: 'EUR', products: [], total: 0 })
+    await appended
+  }
+  finally { page.stop() }
 })

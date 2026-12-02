@@ -170,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { createSearchSubmissionId } from '~/composables/useSearchSubmission'
 import { useI18n } from 'vue-i18n'
 import { useCategories } from '~/composable/useCategories'
 
@@ -378,11 +379,25 @@ function handleSearch() {
   emit('search', query.value.trim())
 }
 
+function recordDirectSelection(raw: string) {
+  const text = raw.trim()
+  const submissionId = text ? createSearchSubmissionId() : undefined
+  if (!submissionId) return
+  void $fetch(`${apiBase}/api/Product/search/selection`, {
+    method: 'POST',
+    body: { submissionId, query: text },
+    retry: 1,
+    keepalive: true,
+  }).catch(() => undefined)
+}
+
 function selectSuggestion(s: ProductSuggestion) {
   cancelPendingSuggestions()
   showDropdown.value = false
+  const typed = query.value
   query.value = s.text
   if (s.seoId) {
+    recordDirectSelection(typed)
     navigateTo(localePath(`/product/${s.seoId}`))
   }
   else {
@@ -391,6 +406,7 @@ function selectSuggestion(s: ProductSuggestion) {
 }
 
 function selectCategory(cat: CategorySuggestion) {
+  recordDirectSelection(query.value)
   cancelPendingSuggestions()
   showDropdown.value = false
   query.value = ''

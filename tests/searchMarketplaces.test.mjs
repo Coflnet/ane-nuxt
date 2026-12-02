@@ -40,7 +40,8 @@ async function searchPage(query, respond = () => ({})) {
     const priceRangeMin = ref(0), priceRangeMax = ref(1000), priceFilterMin = ref(0), priceFilterMax = ref(1000);
     const PAGE_SIZE = 20, urlToNumeric = ref({}), germanLabelBySlug = ref({});
     const resolveSearchCategoryParam = value => value;
-    let searchSeq = 0;
+    let searchSeq = 0, retrySubmissionId;
+    const takeSearchSubmission = () => undefined;
     const resetPriceBounds = () => {}, loadPriceBounds = () => {};
     const loadingMore = ref(false); const manualLoading = ref(false), searchError = ref(false), interpretation = ref(null);
     const allProducts = ref([{ id: 1 }, { id: 2 }]), totalResults = ref(0), categoryBuckets = ref([]), conditionBuckets = ref([]);

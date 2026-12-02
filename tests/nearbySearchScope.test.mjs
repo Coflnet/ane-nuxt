@@ -36,9 +36,9 @@ async function initialPage(query) {
     onMounted(callback) { mounted = callback },
   }
   const declarations = source.slice(source.indexOf('// URL-derived state'), source.indexOf('// Data state'))
-  const initial = source.slice(source.indexOf('const { data: initialSearch,'), source.indexOf('// Combined loading:'))
+  const initial = source.slice(source.indexOf('let initialSubmissionId ='), source.indexOf('// Combined loading:'))
   const mount = source.slice(source.indexOf('onMounted(async () => {'), source.indexOf('// --- Localization helpers ---'))
-  const code = `${declarations}; ${functionSource('routeHasSearchQuery')}; ${functionSource('buildSearchParams')};
+  const code = `let retrySubmissionId; ${declarations}; ${functionSource('routeHasSearchQuery')}; ${functionSource('buildSearchParams')};
     ${initial}; function performSearch() { return searchProducts({ query: buildSearchParams() }) }; ${mount}`
   new Function('state', `with (state) { ${stripTypeScriptTypes(code).replaceAll('import.meta.server', 'true')} }`)(state)
   await initialRequest

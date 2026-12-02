@@ -44,6 +44,7 @@
                   v-for="term in popularSearches"
                   :key="term"
                   :href="localePath({ path: '/search', query: { q: term } })"
+                  @click="handlePopularSearch($event, term)"
                   class="px-3 py-1 rounded-full bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white transition-colors"
                 >{{ term }}</a>
               </div>
@@ -1354,11 +1355,18 @@ const fadeInUp = (el: HTMLElement) => {
 }
 
 const { toUrlSlug } = useCategories()
+const { submitSearch } = useSearchSubmission()
 
 const popularSearches = ['iPhone 15', 'PlayStation 5', 'MacBook', 'Nintendo Switch', 'Fahrrad', 'Lego']
 
 const handleSearch = (query: string) => {
-  navigateTo(localePath({ path: '/search', query: searchRouteQuery(query) }))
+  void submitSearch(localePath({ path: '/search', query: searchRouteQuery(query) }), query)
+}
+
+function handlePopularSearch(event: MouseEvent, term: string) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  handleSearch(term)
 }
 
 // Category picked in the typeahead: previously unhandled on the home page

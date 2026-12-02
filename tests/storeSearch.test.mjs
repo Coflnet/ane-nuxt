@@ -28,7 +28,7 @@ async function searchPage(query, { ssr = false, respond = () => ({ products: [],
     || (node.type === 'FunctionDeclaration' && functions.has(node.id.name)))
     .map(node => script.slice(node.start, node.end)).join('\n')
   const watcher = ast.find(node => node.type === 'ExpressionStatement' && script.slice(node.start, node.end).startsWith('watch(() => route.query,'))
-  const initial = script.slice(script.indexOf('const { data: initialSearch,'), script.indexOf('// Compute available category buckets'))
+  const initial = script.slice(script.indexOf('let initialSubmissionId ='), script.indexOf('// Compute available category buckets'))
   const route = Vue.reactive({ query: { ...query }, fullPath: '/search' })
   const requests = []
   const router = { push({ query }) {
@@ -65,7 +65,8 @@ async function searchPage(query, { ssr = false, respond = () => ({ products: [],
     const priceRangeMin = ref(0), priceRangeMax = ref(0), priceFilterMin = ref(0), priceFilterMax = ref(0);
     const batteryRangeMin = ref(0), batteryRangeMax = ref(100), batteryFilterMin = ref(0), batteryFilterMax = ref(100);
     const PAGE_SIZE = 20, urlToNumeric = ref({ tools: '123' }), germanLabelBySlug = ref({ '123': 'Werkzeug' });
-    let searchSeq = 0;
+    let searchSeq = 0, retrySubmissionId;
+    const takeSearchSubmission = () => undefined;
     ${selected}
     ${initial}
     ${script.slice(watcher.start, watcher.end)}

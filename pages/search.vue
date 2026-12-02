@@ -978,7 +978,7 @@
             <button
               type="button"
               class="px-5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors text-sm font-medium"
-              @click="performSearch()"
+              @click="performSearch(false, retrySubmissionId)"
             >
               {{ $t('retry', 'Try again') }}
             </button>
@@ -1375,6 +1375,7 @@ import {
 
 const router = useRouter()
 const route = useRoute()
+const { submitSearch, takeSearchSubmission } = useSearchSubmission()
 const localePath = useLocalePath()
 const { t, locale } = useI18n()
 
@@ -1592,6 +1593,7 @@ function syncPrevQuery() {
 // Share the existing supersession sequence with the initial client response/error watchers.
 const PAGE_SIZE = 20
 let searchSeq = 0
+let retrySubmissionId: string | undefined
 
 // "Special" search controls only appear when they are relevant to this search.
 const individualOffersToggleVisible = computed(() => showIndividualOffersToggle({
@@ -1618,8 +1620,9 @@ const notifyFilterLink = computed(() => {
 // First results page: rendered server-side when the backend is quick, otherwise
 // a skeleton is sent and the client re-fetches after hydration. ZIP-based
 // searches need client geolocation, so they always fall back to the client.
+let initialSubmissionId = import.meta.server ? undefined : takeSearchSubmission(route.fullPath)
 const { data: initialSearch, loading: initialLoading, error: initialError } = useRaceableAsyncData(
-  `search-${route.fullPath}`,
+  `search-${route.fullPath}${initialSubmissionId ? `-${initialSubmissionId}` : ''}`,
   () => {
     if (!routeHasSearchQuery(route.query) || zipResolving.value || invalidMeasurementRange.value) {
       return Promise.resolve(null)
@@ -1633,8 +1636,12 @@ const { data: initialSearch, loading: initialLoading, error: initialError } = us
     const labelsReady = selectedCategory.value
       ? Promise.all([fetchTopLevelCategories(), ensureGermanLabels()])
       : Promise.resolve()
+    const submissionId = initialSubmissionId
+    initialSubmissionId = undefined
+    retrySubmissionId = submissionId
     const request = labelsReady.then(() => {
       const query: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(0), includePriceBounds: false }
+      if (submissionId) query.submissionId = submissionId
       return searchProducts({ query })
     })
     if (import.meta.server) {
@@ -2469,8 +2476,9 @@ async function loadAttributeValues(key: string, value: string): Promise<FilterBu
 // request is ignored, so fast filter clicks never show stale results.
 // (The generated client deep-clones its options, so an AbortSignal cannot be passed.)
 
-async function performSearch(append = false) {
+async function performSearch(append = false, submissionId?: string) {
   if (import.meta.server) return
+  if (!append) retrySubmissionId = submissionId
   if (invalidMeasurementRange.value) {
     resetPriceBounds()
     searchSeq++
@@ -2498,6 +2506,7 @@ async function performSearch(append = false) {
   try {
     const offset = append ? allProducts.value.length : 0
     const params: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(offset), includePriceBounds: false }
+    if (!append && submissionId) params.submissionId = submissionId
     const response = await searchProducts({ query: params })
     if (seq !== searchSeq) return
     searchError.value = false
@@ -2860,10 +2869,10 @@ function clearPriceFilter() {
 
 function onSearch(query: string) {
   const keepExactCode = route.query.exactCode === 'true' && !!query.trim() && query.trim() === route.query.q
-  router.push({ query: { ...searchRouteQuery(query, includePartOffers.value, includeIndividualOffers.value),
+  void submitSearch({ query: { ...searchRouteQuery(query, includePartOffers.value, includeIndividualOffers.value),
     ...(keepExactCode ? { exactCode: 'true' } : {}),
     ...(route.query.price_currency ? { price_currency: selectedPriceCurrency.value } : {}),
-  } })
+  } }, query, id => performSearch(false, id))
 }
 
 function onSearchCategorySelect(slug: string) {
@@ -2897,8 +2906,9 @@ watch(() => route.query, () => {
 
     const queryChanged = currentExactCode !== prevQuery.exactCode || includeIndividualOffers.value !== prevQuery.includeIndividualOffers || includePartOffers.value !== prevQuery.includePartOffers || currentQ !== prevQuery.q || currentCategory !== prevQuery.category || currentCondition !== prevQuery.condition || currentPriceMin !== prevQuery.price_min || currentPriceMax !== prevQuery.price_max || currentAttrs !== prevQuery.attrs || currentSort !== prevQuery.sort || currentMaxDistance !== prevQuery.max_distance || currentCountry !== prevQuery.country || currentPlatforms !== prevQuery.platforms || selectedStore.value !== prevQuery.store || selectedPriceCurrency.value !== prevQuery.price_currency
 
-    if (queryChanged || !hasSearched.value) {
-      performSearch()
+    const submissionId = takeSearchSubmission(route.fullPath)
+    if (submissionId || queryChanged || !hasSearched.value) {
+      performSearch(false, submissionId)
     }
 
     prevQuery.includeIndividualOffers = includeIndividualOffers.value
@@ -2925,6 +2935,7 @@ watch(() => route.query, () => {
     prevQuery.condition = currentCondition
   }
   else {
+    retrySubmissionId = undefined
     resetPriceBounds()
     searchSeq++
     manualLoading.value = false

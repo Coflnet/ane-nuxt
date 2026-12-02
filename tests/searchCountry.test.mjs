@@ -35,7 +35,8 @@ async function searchPage(query) {
     const hasSpecRangeSelection = ref(false), hasSearched = ref(true), distanceFilterKm = ref(50);
     const PAGE_SIZE = 20, urlToNumeric = ref({}), germanLabelBySlug = ref({});
     const resolveSearchCategoryParam = value => value;
-    let searchSeq = 0;
+    let searchSeq = 0, retrySubmissionId;
+    const takeSearchSubmission = () => undefined;
     const manualLoading = ref(false), searchError = ref(false), interpretation = ref(null);
     const allProducts = ref([]), totalResults = ref(0), categoryBuckets = ref([]), conditionBuckets = ref([]), platformBuckets = ref([]), attributeBuckets = ref({});
     ${stripTypeScriptTypes(code)}
