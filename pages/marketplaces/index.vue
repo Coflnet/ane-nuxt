@@ -42,6 +42,12 @@ useJsonLd(() => buildBreadcrumbJsonLd([
         {{ $t('alertGuide.collectibles') }}
       </NuxtLink>
       <NuxtLink
+        :to="localePath('/guides/scam-protection')"
+        class="rounded-lg border border-gray-700 bg-gray-900 p-6 text-indigo-300 underline hover:text-white focus-visible:outline focus-visible:outline-2"
+      >
+        {{ $t('scamProtectionGuide.title') }}
+      </NuxtLink>
+      <NuxtLink
         :to="localePath('/flipper')"
         class="rounded-lg border border-gray-700 bg-gray-900 p-6 text-indigo-300 underline hover:text-white focus-visible:outline focus-visible:outline-2"
       >

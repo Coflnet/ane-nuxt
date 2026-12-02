@@ -1,0 +1,9 @@
+# Ane Deals
+
+> Ane Deals tracks marketplace listings and sends alerts for saved searches.
+
+## Marketplace alert guides
+
+- [Marketplace alerts](https://ane.deals/marketplaces): How to set up alerts across marketplaces.
+- [Scam protection for marketplace alerts](https://ane.deals/guides/scam-protection): What the filter covers, how to set it up, and what to expect from previews and alerts.
+- [Betrugsschutz für Marktplatz-Benachrichtigungen](https://ane.deals/de/guides/scam-protection): Funktionsweise, Einstellungen sowie Auswirkungen auf Vorschau und Benachrichtigungen.

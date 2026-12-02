@@ -23,6 +23,7 @@
               v-model="filter"
               :interpretation="interpretation"
               :attributes-supported="attributesSupported"
+              :scam-protection-supported="scamProtectionSupported"
               :kleinanzeigen-options="kleinanzeigenOptions"
               :photo-open="photoOpen"
               :suggest-context="suggestContext"
@@ -154,10 +155,11 @@ const firebaseAuth = useFirebaseAuth()
 
 const filterId = computed(() => Number(route.query.id ?? 0))
 const isNewFilter = computed(() => route.query.id == '' || route.query.id == undefined)
+const savedFilter = computed(() => filterStore.getUserFilters.find(item => Number(item.id ?? 0) === filterId.value))
 
 // Prefill is applied during setup, before the dropdowns mount and fall back to "all".
 const prefill: FilterPrefill = isNewFilter.value ? parseFilterPrefillQuery(route.query, marketplaces.map(m => m.value)) : {}
-const filter = ref<Filter>({ ...defaultFilterState(), ...prefillFormFields(prefill) } as Filter)
+const filter = ref<Filter>({ ...defaultFilterState(isNewFilter.value), ...prefillFormFields(prefill) } as Filter)
 
 const savingFilter = ref(false)
 const referenceDirty = ref(false)
@@ -226,6 +228,8 @@ function branch(id: BranchId) {
 // ---- interpretation, attribute support, reference listing ---------------------------------
 const { interpretation, refresh: refreshInterpretation } = useFilterInterpretation(() => filter.value.searchValue)
 const attributesSupported = computed(() => savedHadAttributes.value || filterStore.getFilterOptions.some(option => option.name === 'Attributes'))
+const scamProtectionSupported = computed(() => filterStore.getFilterOptions.some(option => option.name === 'ScamProtection')
+  || !!savedFilter.value?.filters?.some(entry => entry.name === 'ScamProtection'))
 const kleinanzeigenOptions = computed(() => {
   // The backend compares the category with every listing, so it only makes sense for Kleinanzeigen alone.
   if (filter.value.marketplace !== 'Kleinanzeigen') return null
@@ -289,7 +293,14 @@ const hasSomethingToMatch = computed(() => !!filter.value.searchValue.trim() || 
 
 /** Everything that changes which offers match; notification edits do not refetch. */
 function matchSignature() {
-  return JSON.stringify({ ...filter.value, notificationType: '', notificationTarget: '', name: '', id: 0 })
+  return JSON.stringify({
+    ...filter.value,
+    scamProtection: scamProtectionSupported.value ? filter.value.scamProtection : '0',
+    notificationType: '',
+    notificationTarget: '',
+    name: '',
+    id: 0,
+  })
 }
 
 const offers = useMatchingOffers({
@@ -341,7 +352,7 @@ async function importPrefilledListing() {
 
 function loadEditParam() {
   if (isNewFilter.value) return
-  const saved = filterStore.getUserFilters.find(item => Number(item.id ?? 0) === filterId.value)
+  const saved = savedFilter.value
   if (!saved?.filters) {
     console.error('Filter not found')
     return
@@ -472,6 +483,7 @@ function wireContext(location: [string, string] | null) {
     freeMarketplaces: filterFreeMarketplaces(marketplaces).map(m => m.value),
     location,
     attributesSupported: attributesSupported.value,
+    scamProtectionSupported: scamProtectionSupported.value,
   }
 }
 

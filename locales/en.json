@@ -1538,6 +1538,22 @@
       "bag": "Bag"
     }
   },
+  "scamProtectionGuide": {
+    "title": "Scam protection for marketplace alerts",
+    "description": "How Ane Deals filters potentially risky marketplace listings, how to set the protection level, and how it affects previews and alerts.",
+    "intro": "Ane Deals can filter potentially risky listings out of your matching offers and marketplace alerts. You choose the protection level for each alert.",
+    "coverageTitle": "What scam protection covers",
+    "coverage": "Ane uses the public listing information it can access and any available seller history. How much information is available varies by marketplace and listing.",
+    "limits": "Risky listings can still appear, and genuine listings can be hidden. Review the listing and seller yourself before deciding whether to buy.",
+    "levelsTitle": "Protection levels and defaults",
+    "defaults": "New marketplace alerts start at Balanced. Existing alerts without a saved protection setting stay Off until you change and save it.",
+    "setupTitle": "How to turn it on or change the level",
+    "openAlert": "Create a marketplace alert or open an existing alert for editing.",
+    "chooseLevel": "Open Looking for and move the Scam protection slider to Cautious, Balanced, or Strict. Choose Off to turn it off.",
+    "preview": "Check the Matching offers preview to see which available listings match your search at that level.",
+    "save": "Choose how to be notified and save the alert. Ane applies the saved level when checking listings for future notifications.",
+    "createAlert": "Create a marketplace alert"
+  },
   "filterTree": {
     "treeLabel": "Filter builder",
     "branch": {
@@ -1567,6 +1583,26 @@
       "neverInclude": "Never include",
       "understood": "Understood as {name}",
       "understoodIn": "Understood as {name} in {category}"
+    },
+    "scamProtection": {
+      "title": "Scam protection",
+      "guide": "How scam protection works",
+      "0": {
+        "label": "Off",
+        "hint": "Shows offers without scam filtering."
+      },
+      "1": {
+        "label": "Cautious",
+        "hint": "Applies the lightest filtering for potentially risky offers."
+      },
+      "2": {
+        "label": "Balanced",
+        "hint": "Applies moderate filtering for potentially risky offers."
+      },
+      "3": {
+        "label": "Strict",
+        "hint": "Applies the strongest filtering and may hide genuine offers."
+      }
     },
     "chips": {
       "catalogueCount": "{count} products in our catalogue",

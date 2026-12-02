@@ -65,6 +65,7 @@ export interface Filter {
   deliveryMethod: string
   frequency: string
   fuzzyness: string
+  scamProtection: '0' | '1' | '2' | '3'
   /** Serialized JSON payload for VisualSimilarityFilter ('' = disabled). */
   visualSimilarity: string
   referenceUrl: string

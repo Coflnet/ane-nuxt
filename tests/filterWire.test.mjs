@@ -2,19 +2,41 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildFilters, decodePriceRange, defaultFilterState, encodePriceRange, parseFilters } from '../utils/filterWire.ts'
 
-const ctx = { freeMarketplaces: ['Ebay', 'Kleinanzeigen'], location: ['48.1', '11.5'], attributesSupported: true }
+const ctx = { freeMarketplaces: ['Ebay', 'Kleinanzeigen'], location: ['48.1', '11.5'], attributesSupported: true, scamProtectionSupported: true }
 const names = filters => filters.map(f => f.name)
 const value = (filters, name) => filters.find(f => f.name === name)?.value
 
-test('a default filter sends "any" everywhere: no PriceRange, Condition or DeliveryMethod', () => {
+test('a new filter uses Balanced scam protection and omits unselected search criteria', () => {
   const state = defaultFilterState()
   state.condition = 'all'
   state.deliveryMethod = 'all'
   const wire = buildFilters(state, ctx)
-  assert.deepEqual(names(wire), ['IncludePlatforms', 'SearchTerm', 'ReferenceCurrency'])
+  assert.deepEqual(names(wire), ['IncludePlatforms', 'SearchTerm', 'ReferenceCurrency', 'ScamProtection'])
   assert.equal(value(wire, 'IncludePlatforms'), 'Ebay,Kleinanzeigen')
+  assert.equal(value(wire, 'ScamProtection'), '2')
   // '' (the multi select not mounted yet) is "any" too
-  assert.deepEqual(names(buildFilters(defaultFilterState(), ctx)), ['IncludePlatforms', 'SearchTerm', 'ReferenceCurrency'])
+  assert.deepEqual(buildFilters(defaultFilterState(), ctx), wire)
+})
+
+test('new alerts omit scam protection when the backend has yet to advertise it', () => {
+  const wire = buildFilters(defaultFilterState(), { ...ctx, scamProtectionSupported: false })
+  assert.equal(value(wire, 'ScamProtection'), undefined)
+})
+
+test('saved scam protection levels round trip and Off stays omitted', () => {
+  const legacy = parseFilters([{ name: 'SearchTerm', value: 'camera' }])
+  assert.equal(legacy.scamProtection, '0')
+  assert.equal(value(buildFilters(legacy, ctx), 'ScamProtection'), undefined)
+
+  for (const level of ['0', '1', '2', '3']) {
+    const saved = parseFilters([{ name: 'ScamProtection', value: level }])
+    assert.equal(saved.scamProtection, level)
+    assert.equal(value(buildFilters(saved, ctx), 'ScamProtection'), level === '0' ? undefined : level)
+  }
+
+  const edited = parseFilters([{ name: 'ScamProtection', value: '3' }])
+  edited.scamProtection = '0'
+  assert.equal(value(buildFilters(edited, ctx), 'ScamProtection'), undefined)
 })
 
 test('price ranges: min only, max only, both, integers only', () => {

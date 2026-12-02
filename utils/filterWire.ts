@@ -5,7 +5,7 @@
  * The push order is part of the contract (E2E asserts it and older crawlers read it in order):
  * Fuzzyness, Country, Frequency, PriceRange, Condition, DeliveryMethod, IncludePlatforms,
  * CommercialSeller, Radius, RadiusScope, SearchTerm, Attributes, TotalCost, ContainsKeyWord,
- * NotContainsKeyWord, VisualSimilarityFilter, Reference*, KleinanzeigenKategorie, then every
+ * NotContainsKeyWord, VisualSimilarityFilter, Reference*, KleinanzeigenKategorie, ScamProtection, then every
  * saved entry the form does not model, unchanged. Names are never emitted twice: crawlers
  * build a dictionary by name and would crash on duplicates.
  */
@@ -24,10 +24,11 @@ export interface BuildFiltersContext {
   location?: [string, string] | null
   /** Only send `Attributes` when the backend lists it in /api/filters/options. */
   attributesSupported?: boolean
+  scamProtectionSupported?: boolean
 }
 
-/** The values a brand-new filter starts with ("any" everywhere, no notification). */
-export function defaultFilterState(): Filter {
+/** Defaults for a new alert or an edit of saved criteria. */
+export function defaultFilterState(isNew = true): Filter {
   return {
     name: '',
     marketplace: 'all',
@@ -53,6 +54,7 @@ export function defaultFilterState(): Filter {
     deliveryMethod: '',
     frequency: '',
     fuzzyness: '0',
+    scamProtection: isNew ? '2' : '0',
     visualSimilarity: '',
     referenceUrl: '',
     referenceTitle: '',
@@ -166,6 +168,7 @@ const ENCODERS: [string, Encoder | null][] = [
   ['ReferenceLastRefreshedAt', s => orNothing(s.referenceLastRefreshedAt)],
   // The backend applies it to every listing, so it is only sent for a Kleinanzeigen-only filter.
   ['KleinanzeigenKategorie', s => (s.marketplace === 'Kleinanzeigen' ? orNothing(s.kleinanzeigenCategory) : undefined)],
+  ['ScamProtection', (s, ctx) => (ctx.scamProtectionSupported && s.scamProtection !== '0' ? s.scamProtection : undefined)],
 ]
 
 /** Names the form owns; anything else in a saved filter is passed through unchanged. */
@@ -225,11 +228,12 @@ const DECODERS: Record<string, Decoder> = {
   },
   ReferenceLastRefreshedAt: (s, v) => { s.referenceLastRefreshedAt = v },
   KleinanzeigenKategorie: (s, v) => { s.kleinanzeigenCategory = v },
+  ScamProtection: (s, v) => { s.scamProtection = v === '1' || v === '2' || v === '3' ? v : '0' },
 }
 
 /** Wire filters → form state (starting from the defaults); unknown entries become passthrough. */
 export function parseFilters(filters: { name?: string | null, value?: unknown }[]): Filter {
-  const state = defaultFilterState()
+  const state = defaultFilterState(false)
   for (const item of filters) {
     if (!item.name) continue
     const decode = DECODERS[item.name]

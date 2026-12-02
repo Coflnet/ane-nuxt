@@ -1538,6 +1538,22 @@
       "bag": "Tasche"
     }
   },
+  "scamProtectionGuide": {
+    "title": "Betrugsschutz für Marktplatz-Benachrichtigungen",
+    "description": "So filtert Ane Deals möglicherweise riskante Angebote. Erfahre, wie du die Schutzstufe einstellst und wie sie sich auf Vorschau und Benachrichtigungen auswirkt.",
+    "intro": "Ane Deals kann möglicherweise riskante Angebote aus den Suchtreffern und Marktplatz-Benachrichtigungen ausblenden. Du wählst die Schutzstufe für jeden Suchauftrag.",
+    "coverageTitle": "Was der Betrugsschutz abdeckt",
+    "coverage": "Ane berücksichtigt zugängliche öffentliche Angaben zum Angebot und, soweit verfügbar, bisherige Aktivitäten des Verkäufers. Welche Informationen vorliegen, hängt vom Marktplatz und vom Angebot ab.",
+    "limits": "Riskante Angebote können weiterhin erscheinen, und seriöse Angebote können ausgeblendet werden. Prüfe das Angebot und den Verkäufer selbst, bevor du dich für einen Kauf entscheidest.",
+    "levelsTitle": "Schutzstufen und Voreinstellungen",
+    "defaults": "Neue Suchaufträge starten mit Ausgewogen. Bei bestehenden Suchaufträgen ohne gespeicherte Schutzstufe bleibt der Schutz ausgeschaltet, bis du die Einstellung änderst und speicherst.",
+    "setupTitle": "Schutz einschalten oder ändern",
+    "openAlert": "Erstelle einen neuen Suchauftrag oder bearbeite einen bestehenden.",
+    "chooseLevel": "Öffne Gesucht und stelle den Regler Betrugsschutz auf Vorsichtig, Ausgewogen oder Streng. Mit Aus schaltest du den Schutz aus.",
+    "preview": "Prüfe in der Vorschau Passende Angebote, welche verfügbaren Angebote bei dieser Schutzstufe zu deiner Suche passen.",
+    "save": "Wähle, wie du benachrichtigt werden möchtest, und speichere den Suchauftrag. Ane wendet die gespeicherte Stufe bei der Prüfung von Angeboten für künftige Benachrichtigungen an.",
+    "createAlert": "Suchauftrag erstellen"
+  },
   "filterTree": {
     "treeLabel": "Filter-Baukasten",
     "branch": {
@@ -1567,6 +1583,26 @@
       "neverInclude": "Niemals enthalten",
       "understood": "Verstanden als {name}",
       "understoodIn": "Verstanden als {name} in {category}"
+    },
+    "scamProtection": {
+      "title": "Betrugsschutz",
+      "guide": "So funktioniert der Betrugsschutz",
+      "0": {
+        "label": "Aus",
+        "hint": "Zeigt Angebote ohne Betrugsfilter an."
+      },
+      "1": {
+        "label": "Vorsichtig",
+        "hint": "Filtert möglicherweise riskante Angebote am wenigsten streng."
+      },
+      "2": {
+        "label": "Ausgewogen",
+        "hint": "Filtert möglicherweise riskante Angebote mit mittlerer Strenge."
+      },
+      "3": {
+        "label": "Streng",
+        "hint": "Filtert am strengsten und kann auch seriöse Angebote ausblenden."
+      }
     },
     "chips": {
       "catalogueCount": "{count} Produkte in unserem Katalog",
