@@ -1143,14 +1143,15 @@
               >
                 {{ $t('clearAllFilters', 'Clear All Filters') }}
               </button>
-              <NuxtLink
+              <a
                 v-for="alternative in alternativeQueries"
                 :key="alternative"
-                :to="localePath({ path: '/search', query: { q: alternative } })"
+                :href="localePath({ path: '/search', query: { q: alternative } })"
                 class="px-3 py-1.5 rounded-full text-sm bg-blue-500/10 text-blue-300 border border-blue-500/30 hover:bg-blue-500/20 transition-colors"
+                @click="submitSearchLink($event, alternative)"
               >
                 {{ $t('tryQuery', { query: alternative }) }}
-              </NuxtLink>
+              </a>
               <NuxtLink
                 :to="localePath('/search')"
                 class="px-3 py-1.5 rounded-full text-sm bg-slate-700/50 text-slate-300 border border-slate-600/50 hover:bg-slate-700 transition-colors"
@@ -1375,7 +1376,7 @@ import {
 
 const router = useRouter()
 const route = useRoute()
-const { submitSearch, takeSearchSubmission } = useSearchSubmission()
+const { submitSearch, submitSearchLink, takeSearchSubmission } = useSearchSubmission()
 const localePath = useLocalePath()
 const { t, locale } = useI18n()
 

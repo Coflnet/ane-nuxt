@@ -39,5 +39,13 @@ export function useSearchSubmission() {
     }
   }
 
-  return { submitSearch, takeSearchSubmission }
+  function submitSearchLink(event: MouseEvent, text: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    const path = (event.currentTarget as HTMLAnchorElement | null)?.getAttribute('href')
+    if (!path) return
+    event.preventDefault()
+    void submitSearch(path, text)
+  }
+
+  return { submitSearch, submitSearchLink, takeSearchSubmission }
 }

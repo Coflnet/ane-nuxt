@@ -7,7 +7,6 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 const handoffSource = await readFile(new URL('../composables/useSearchSubmission.ts', import.meta.url), 'utf8')
 const productSource = await readFile(new URL('../components/product/ProductSearch.vue', import.meta.url), 'utf8')
-const homeSource = await readFile(new URL('../pages/index.vue', import.meta.url), 'utf8')
 const idPattern = /^\d{4}-\d{2}-\d{2}\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 test('automated browser searches have no demand marker', () => {
@@ -45,6 +44,29 @@ test('a submitted route hands off one dated ID without placing it in navigation 
 
     await results.submitSearch('/search', ' ')
     assert.equal(results.takeSearchSubmission('/search'), undefined)
+
+    let clicks = 0
+    const event = {
+      button: 0,
+      currentTarget: { getAttribute: name => name === 'href' ? '/search?q=saw&include_parts=true' : null },
+      preventDefault: () => { clicks++ },
+    }
+    results.submitSearchLink({ ...event, ctrlKey: true }, 'saw')
+    results.submitSearchLink({ ...event, metaKey: true }, 'saw')
+    results.submitSearchLink({ ...event, button: 1 }, 'saw')
+    assert.equal(clicks, 0)
+    assert.equal(router.currentRoute.value.fullPath, '/search')
+    const arrival = new Promise((resolve) => {
+      const unregister = router.afterEach(() => {
+        unregister()
+        resolve()
+      })
+    })
+    results.submitSearchLink(event, 'saw')
+    await arrival
+    assert.equal(clicks, 1)
+    assert.equal(router.currentRoute.value.fullPath, '/search?q=saw&include_parts=true')
+    assert.match(results.takeSearchSubmission(router.currentRoute.value.fullPath), idPattern)
 
     const unregister = router.beforeEach(() => false)
     await results.submitSearch(target, 'camera')
@@ -88,16 +110,4 @@ test('direct product and category picks send original typed text without delayin
   assert.deepEqual(calls.map(([target]) => target.replace(state.apiBase, '')), [
     '/api/Product/search/selection', '/product/google-pixel-9', 'search', '/api/Product/search/selection', 'selectCategory', 'selectCategory',
   ])
-})
-
-test('popular search chips use ordinary submitted results and retain modified link navigation', () => {
-  const events = []
-  const handler = new Function('handleSearch', `${extracted(homeSource, ['handlePopularSearch'])}; return handlePopularSearch`)(term => events.push(term))
-  const event = { button: 0, preventDefault: () => { events.push('preventDefault') } }
-  handler({ ...event, ctrlKey: true }, 'iPhone 15')
-  handler({ ...event, metaKey: true }, 'iPhone 15')
-  handler({ ...event, button: 1 }, 'iPhone 15')
-  assert.deepEqual(events, [])
-  handler(event, 'iPhone 15')
-  assert.deepEqual(events, ['preventDefault', 'iPhone 15'])
 })

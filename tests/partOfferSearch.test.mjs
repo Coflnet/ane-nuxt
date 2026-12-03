@@ -117,11 +117,11 @@ test('exact photo codes survive filtering and same-text submit, then clear on a 
 
 test('the explicit parts catalogue link carries editable form text and includes individual offers', async () => {
   const parts = await readFile(new URL('../pages/parts.vue', import.meta.url), 'utf8')
-  const expression = parts.match(/data-testid="parts-individual-offers"/)
-  assert.ok(expression)
-  const queries = [...parts.matchAll(/query: (searchRouteQuery\(form\.q \|\| form\.partNumber \|\| form\.machine, true\))/g)]
+  assert.match(parts, /data-testid="parts-individual-offers"[\s\S]*?@click="submitSearchLink\(\$event, offersQuery\)"/)
+  const text = parts.match(/const offersQuery = computed\(\(\) => ([^\n]+)\)/)[1]
+  const queries = [...parts.matchAll(/query: (searchRouteQuery\(offersQuery, true\))/g)]
   assert.equal(queries.length, 1, 'the broad catalogue link remains separate from in-form empty-state recovery')
-  const query = new Function('form', 'searchRouteQuery', `return ${queries[0][1]}`)
+  const query = new Function('form', 'searchRouteQuery', `const offersQuery = ${text}; return ${queries[0][1]}`)
   const form = partFormFromQuery({ q: '  Getriebe  ', partNumber: '6203' })
   assert.deepEqual(query(form, searchRouteQuery), { q: 'Getriebe', includePartOffers: 'true' })
   form.q = ''
@@ -219,7 +219,8 @@ test('empty photo and measurement searches return to editable criteria without a
     const form = partFormFromQuery(query)
     const before = { ...form }
     const state = {
-      t: key => key, localePath: value => value, searchRouteQuery, form, examples: [], partClasses: [], identityFields: ['part_key'],
+      t: key => key, localePath: value => value, searchRouteQuery, form, offersQuery: '', submitSearchLink() {},
+      examples: [], partClasses: [], identityFields: ['part_key'],
       measurementFields: Object.keys(query).filter(key => !['class', 'mode', 'part_key'].includes(key)), toothed: form.class === 'gear',
       photoBase64: 'synthetic-photo', photoPreview: 'blob:synthetic', photoEstimate: null, photoError: '', photoLoading: false,
       hasSearched: true, results: { items: [] }, loading: false, error: '',

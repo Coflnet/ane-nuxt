@@ -20,11 +20,12 @@
       {{ t('parts.subtitle') }}
     </p>
 
-    <NuxtLink
-      :to="localePath({ path: '/search', query: searchRouteQuery(form.q || form.partNumber || form.machine, true) })"
+    <a
+      :href="localePath({ path: '/search', query: searchRouteQuery(offersQuery, true) })"
       class="mt-4 inline-block text-sm text-cyan-300 hover:text-cyan-200"
       data-testid="parts-individual-offers"
-    >{{ t('parts.findIndividualOffers') }} →</NuxtLink>
+      @click="submitSearchLink($event, offersQuery)"
+    >{{ t('parts.findIndividualOffers') }} →</a>
 
     <form
       class="mt-8 grid gap-6 lg:grid-cols-3"
@@ -353,11 +354,13 @@ import { useFormat } from '~/composable/useFormat'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
+const { submitSearchLink } = useSearchSubmission()
 const route = useRoute()
 const router = useRouter()
 const apiBase = useApiBaseUrl()
 const { formatCurrency } = useFormat()
 const form = reactive(partFormFromQuery(route.query))
+const offersQuery = computed(() => form.q || form.partNumber || form.machine)
 const loading = ref(false)
 const error = ref('')
 const results = ref<PartResults | null>(null)
