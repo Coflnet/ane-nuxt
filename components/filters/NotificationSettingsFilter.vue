@@ -13,5 +13,5 @@
 <script setup lang='ts'>
 import type { Filter } from '~/types/FilterType'
 
-const model = defineModel<Filter>()
+const model = defineModel<Filter>({ required: true })
 </script>
