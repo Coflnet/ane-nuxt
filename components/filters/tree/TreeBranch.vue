@@ -9,6 +9,8 @@
       :id="`branch-${id}-header`"
       type="button"
       :data-testid="`branch-${id}`"
+      :aria-label="title"
+      :aria-describedby="`branch-${id}-answer`"
       :aria-expanded="open"
       :aria-controls="`branch-${id}-body`"
       class="flex w-full min-h-11 items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
@@ -16,7 +18,10 @@
     >
       <span class="min-w-0 flex-1">
         <span class="block text-xs uppercase tracking-wide text-slate-400">{{ title }}</span>
-        <span class="flex min-w-0 items-center gap-2">
+        <span
+          :id="`branch-${id}-answer`"
+          class="flex min-w-0 items-center gap-2"
+        >
           <span class="truncate font-medium text-slate-100">{{ answer }}</span>
           <span
             v-if="tag"
