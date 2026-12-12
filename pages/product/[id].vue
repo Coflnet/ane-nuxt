@@ -833,21 +833,52 @@
         </div>
       </div>
 
-      <section v-if="stylesEligible && (stylesLoading || similarStyles.length || stylesError)" class="mt-8">
-        <h2 class="text-2xl font-bold text-white mb-4">{{ $t('product.similarStyles') }}</h2>
-        <p v-if="stylesLoading" role="status" class="text-slate-400">{{ $t('loading') }}</p>
-        <div v-else-if="similarStyles.length" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <NuxtLink v-for="style in similarStyles" :key="style.id ?? undefined"
+      <section
+        v-if="stylesEligible && (stylesLoading || similarStyles.length || stylesError)"
+        class="mt-8"
+      >
+        <h2 class="text-2xl font-bold text-white mb-4">
+          {{ $t('product.similarStyles') }}
+        </h2>
+        <p
+          v-if="stylesLoading"
+          role="status"
+          class="text-slate-400"
+        >
+          {{ $t('loading') }}
+        </p>
+        <div
+          v-else-if="similarStyles.length"
+          class="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        >
+          <NuxtLink
+            v-for="style in similarStyles"
+            :key="style.id ?? undefined"
             :to="{ path: localePath(`/product/${style.id}`), query: buildOfferFilterQuery(offerFilter) }"
-            class="bg-slate-900 rounded-xl border border-slate-800 p-4">
-            <ProductImage :src="style.imageUrl" image-class="w-full h-40 object-contain" />
+            class="bg-slate-900 rounded-xl border border-slate-800 p-4"
+          >
+            <ProductImage
+              :src="style.imageUrl"
+              :alt="style.name ?? ''"
+              image-class="w-full h-40 object-contain"
+            />
             <p class="text-white mt-2">{{ style.name }}</p>
             <p class="text-sm text-slate-400">{{ $t('product.similarStyleHint') }}</p>
           </NuxtLink>
         </div>
-        <div v-else-if="stylesError" role="status" class="text-slate-400">
+        <div
+          v-else-if="stylesError"
+          role="status"
+          class="text-slate-400"
+        >
           <p>{{ $t('product.similarStylesFailed') }}</p>
-          <button type="button" class="mt-2 text-blue-400" @click="loadSimilarStyles">{{ $t('retry') }}</button>
+          <button
+            type="button"
+            class="mt-2 text-blue-400"
+            @click="loadSimilarStyles"
+          >
+            {{ $t('retry') }}
+          </button>
         </div>
       </section>
 
@@ -1130,7 +1161,7 @@ async function loadSimilarStyles() {
   finally { if (!request.signal.aborted) stylesLoading.value = false }
 }
 onBeforeUnmount(() => stylesRequest?.abort())
-watch(() => [stylesEligible.value, JSON.stringify(offerFilter.value)], () => { loadSimilarStyles() })
+watch(() => stylesEligible.value && JSON.stringify(offerFilter.value), loadSimilarStyles)
 
 const relatedProducts = ref<ProductWithOffers[]>([])
 const matches = ref<(ProductMatch & OfferMatchExtras)[]>([])
@@ -1668,7 +1699,7 @@ watch(
   () => { if (matchesLoaded.value || matchesLoading.value) loadMatches() },
 )
 
-function handleListingUnavailable(_listingId: number | string) {
+function handleListingUnavailable() {
   unavailableCount.value++
 }
 
