@@ -991,27 +991,33 @@
           >
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <NuxtLink
-                v-for="product in products"
+                v-for="{ product, title, category, attributes, condition } in products"
                 :key="product.seoId ?? 'unknown'"
-                :to="localePath(`/product/${product.seoId}${buildProductLink()}`)"
+                :to="localePath(`/product/${product.seoId}${productLinkQuery}`)"
                 class="block bg-slate-800 rounded-xl overflow-hidden hover:ring-2 hover:ring-blue-500/50 transition-all hover:scale-[1.02] group"
               >
                 <div class="aspect-video bg-slate-900 relative">
                   <ProductImage
                     :src="product.imageUrl"
-                    :alt="productDisplayName(product)"
+                    :alt="title"
                     image-class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                   />
                   <div class="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-slate-900 via-slate-900/80 to-transparent">
                     <span
-                      v-if="getDisplayCategory(product)"
+                      v-if="category"
                       class="text-xs font-medium text-blue-400 uppercase tracking-wider"
                     >
-                      {{ localizeCategory(getDisplayCategory(product)!) }}
+                      {{ localizeCategory(category) }}
                     </span>
                   </div>
                 </div>
                 <div class="p-5">
+                  <span
+                    v-if="condition && condition !== 'unknown'"
+                    class="inline-flex px-2 py-0.5 mr-1 mb-2 rounded text-xs font-medium"
+                    :class="['broken', 'damaged', 'for_parts', 'for parts'].includes(condition) ? 'bg-amber-500/20 text-amber-200' : 'bg-slate-700 text-slate-200'"
+                    data-testid="product-condition"
+                  >{{ localizeCondition(condition) }}</span>
                   <span
                     v-if="isGameCaseProduct(product)"
                     class="inline-flex items-center gap-1 px-2 py-0.5 mb-2 rounded text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40"
@@ -1023,18 +1029,18 @@
                     data-testid="individual-offer-badge"
                   >{{ $t('individualOfferLabel') }}</span>
                   <h3 class="text-lg font-semibold text-slate-100 mb-2 line-clamp-2 min-h-[3.5rem]">
-                    {{ productDisplayName(product) }}
+                    {{ title }}
                   </h3>
 
                   <!-- Top Attributes -->
                   <div
-                    v-if="getTopAttributes(product).length > 0"
+                    v-if="attributes.length"
                     class="flex flex-wrap gap-1.5 mt-2 mb-2 min-h-[24px]"
                   >
                     <span
-                      v-for="(attr, index) in getTopAttributes(product)"
+                      v-for="(attr, index) in attributes"
                       :key="attr.key ?? `attr-${index}`"
-                      class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-700/50 text-slate-300 border border-slate-600/50 truncate max-w-full"
+                      class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-700/50 text-slate-300 border border-slate-600/50 truncate max-w-full"
                     >
                       <span class="opacity-70 mr-1 shrink-0">{{ localizeAttrKey(attr.key ?? '') }}:</span>
                       <span class="truncate">{{ localizeAttrValue(attr.key ?? '', attr.value ?? '') }}</span>
@@ -1357,7 +1363,7 @@
 import { useI18n } from 'vue-i18n'
 import { getLocation, searchProducts } from '~/src/api-client'
 import { client as apiClient } from '~/src/api-client/client.gen'
-import type { OpensearchProductAttribute as ProductAttribute, OpensearchProductDocument as ProductDocument, ServicesProductServiceFilterBucket as FilterBucket, SearchProductsResponse } from '~/src/api-client/types.gen'
+import type { OpensearchProductDocument as ProductDocument, ServicesProductServiceFilterBucket as FilterBucket, SearchProductsResponse } from '~/src/api-client/types.gen'
 import { useCategories } from '~/composable/useCategories'
 import { useUserLocation } from '~/composable/useUserLocation'
 import { useFormat } from '~/composable/useFormat'
@@ -1369,6 +1375,7 @@ import { countryName } from '~/utils/countryDetection'
 import { attributeValues, toggleAttributeValue, facetSearchParams } from '~/utils/facetSearch'
 import { countPopulatedSubCategories, formatCategoryCount, getCategoryProductCount as getCategoryProductCountFor, normalizeCategoryCounts, resolveCategoryCount } from '~/utils/categoryCounts'
 import { resolveSearchCategoryParam } from '~/utils/searchCategoryParam'
+import { productDisplayName, getTopAttributes } from '~/utils/searchProduct'
 import { isGameCaseProduct } from '~/utils/productRelations'
 import type { PartHints } from '~/utils/partsSuggestion'
 import { showIndividualOffersToggle, showStoreReference } from '~/utils/searchSpecialVisibility'
@@ -1821,8 +1828,14 @@ function clearOsVersion() {
   router.push({ query: queryWithoutKeys(...OS_VERSION_PARAMS) })
 }
 
-// Products are now server-side filtered (category, condition, attributes all sent to API)
-const products = computed(() => allProducts.value)
+const productLinkQuery = computed(buildProductLink)
+const products = computed(() => allProducts.value.map(product => ({
+  product,
+  title: productDisplayName(product),
+  category: getDisplayCategory(product),
+  attributes: getTopAttributes(product),
+  condition: product.condition?.trim().toLowerCase(),
+})))
 
 const canLoadMore = computed(() => totalResults.value > allProducts.value.length)
 
@@ -2132,21 +2145,22 @@ onMounted(async () => {
 // --- Localization helpers ---
 
 const conditionMap: Record<string, string> = {
-  'new': 'newCondition',
-  'neu': 'newCondition',
-  'nieuw': 'newCondition',
-  'like_new': 'usedCondition',
-  'like new': 'usedCondition',
-  'used': 'usedCondition',
-  'gebraucht': 'usedCondition',
+  'new': 'condition.new',
+  'neu': 'condition.new',
+  'nieuw': 'condition.new',
+  'like_new': 'likeNewCondition',
+  'like new': 'likeNewCondition',
+  'used': 'condition.used',
+  'gebraucht': 'condition.used',
   'refurbished': 'refurbishedCondition',
   'for_parts': 'forPartsCondition',
   'for parts': 'forPartsCondition',
-  'broken': 'forPartsCondition',
-  'good': 'usedCondition',
-  'very_good': 'usedCondition',
-  'very good': 'usedCondition',
-  'acceptable': 'usedCondition',
+  'broken': 'condition.broken',
+  'damaged': 'condition.damaged',
+  'good': 'goodCondition',
+  'very_good': 'veryGoodCondition',
+  'very good': 'veryGoodCondition',
+  'acceptable': 'acceptableCondition',
 }
 
 // Common category translations
@@ -2247,6 +2261,9 @@ const attrKeyTranslationMap: Record<string, string> = {
   'ram_size': 'attr_ram',
   'ram': 'attr_ram',
   'screen_size': 'attr_screen_size',
+  'watch_case_size': 'attr_watch_case_size',
+  'watch_connectivity': 'attr_connectivity',
+  'sealed_product_type': 'attr_package_scope',
   'os': 'attr_os',
   'os_version': 'attr_os_version',
   'release_year': 'attr_release_year',
@@ -2259,6 +2276,8 @@ const attrKeyTranslationMap: Record<string, string> = {
   'operating_system': 'attr_operating_system',
   'processor': 'attr_processor',
   'resolution': 'attr_resolution',
+  'refresh_rate': 'attr_refresh_rate',
+  'panel_type': 'attr_panel_type',
   'weight': 'attr_weight',
   'gender': 'attr_gender',
   'capacity': 'attr_capacity',
@@ -2980,28 +2999,6 @@ watch(() => route.query, () => {
 
 const formatPrice = computed(() => new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: selectedPriceCurrency.value }).format)
 
-/** Build a better display name when product.name is just the brand or too generic */
-function productDisplayName(product: ProductDocument): string {
-  const name = product.name?.trim()
-  const brand = product.brand?.trim()
-  const model = product.model?.trim()
-  if (!name) return brand || model || 'Unknown'
-
-  // Clean leading dash artifacts
-  const cleanName = name.replace(/^[-\s]+/, '').trim()
-
-  // If name is a single word and model exists, the name is likely just a brand/chip marker
-  // e.g. name="NVIDIA", brand="Asus", model="GeForce RTX 3070 8GB" -> "Asus GeForce RTX 3070 8GB"
-  if (model && cleanName.split(/\s+/).length <= 1) {
-    return brand ? (model.toLowerCase().startsWith(brand.toLowerCase()) ? model : `${brand} ${model}`) : model
-  }
-  // If name equals brand and model exists, show brand + model
-  if (brand && model && cleanName.toLowerCase() === brand.toLowerCase()) {
-    return model.toLowerCase().startsWith(brand.toLowerCase()) ? model : `${brand} ${model}`
-  }
-  return cleanName || name
-}
-
 function getDisplayCategory(product: ProductDocument): string | null {
   if (!product.categories || !Array.isArray(product.categories)) return null
   return product.categories.find((c: string) =>
@@ -3027,31 +3024,6 @@ function buildProductLink(): string {
   }
   const queryString = params.toString()
   return queryString ? `?${queryString}` : ''
-}
-
-function getTopAttributes(product: ProductDocument, limit = 4): ProductAttribute[] {
-  if (!product.attributes || !Array.isArray(product.attributes)) return []
-  const excludedKeys = new Set([
-    'condition', 'title', 'price', 'description', 'name', 'image', 'url', 'id', 'seo_id',
-    'ad_uuid', 'adid', 'adtype_id', 'all_image_urls', 'categorytreeattributeids',
-    'categorytreeids', 'changed', 'changed_string', 'country', 'district',
-    'enddate', 'enddate_string', 'heading', 'mmo', 'org_uuid', 'orgid',
-    'p2penabled', 'postcode', 'price_for_display', 'price/amount', 'product_id',
-    'published_string', 'segment', 'state', 'shipping', 'delivery', 'service', 'type',
-    'manufactureaddress', 'manufacturertradename',
-    'orgname', 'orgmainlogo', 'contact/name', 'address',
-    'result_list_style2', 'price_reduction_set_date', 'price_reduction_set_date_string',
-    'old_price', 'original_price', 'currency',
-    'location_id', 'seller_id', 'shop_id', 'user_id', 'item_id',
-    'does_not_come_from_search_engine__teaser_attribute', 'teaser_attribute',
-    'product_kind', 'case_of', 'specificity',
-  ])
-  return product.attributes
-    .filter((a: ProductAttribute) => a.key && a.value
-      && !excludedKeys.has(a.key.toLowerCase())
-      && a.value !== '0' && a.value !== 'null' && a.value !== 'unknown'
-      && !a.value.startsWith('http') && a.value.length <= 80)
-    .slice(0, limit)
 }
 
 const searchTitle = computed(() => {
