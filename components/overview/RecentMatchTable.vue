@@ -20,9 +20,10 @@
           <td class="px-4 py-3 text-sm text-white">
             <div class="flex items-center space-x-3">
               <img
-                :src="auction.listingData?.imageUrls![0] ?? ''"
+                v-if="auction.listingData?.imageUrls?.[0]"
+                :src="auction.listingData.imageUrls[0]"
                 loading="lazy"
-                alt="Auction thumbnail"
+                alt=""
                 class="w-10 h-10 rounded-md object-cover"
               >
               <div>
@@ -44,7 +45,7 @@
                   >{{ $t('product.openAnyway', 'open anyway') }}</a>
                 </p>
                 <UiFooterLabel
-                  v-if="'marketplace' in auction"
+                  v-if="auction.listingData?.platform"
                   :label="auction.listingData?.platform"
                   :xs="true"
                 />
@@ -122,7 +123,6 @@ const props = defineProps({
 })
 
 const listingStore = useListingStore()
-const filterStore = useFilterStore()
 const { openListing } = useListingOpener()
 
 const unavailableIds = ref<Set<string | number>>(new Set())
@@ -133,6 +133,7 @@ async function tableClicked(e: MouseEvent, auction: FilterMatch) {
 
   await openListing(e, {
     listingId,
+    platform: auction.listingData?.platform,
     url,
     onUnavailable: () => {
       if (listingId) unavailableIds.value.add(listingId)

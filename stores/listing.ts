@@ -1,3 +1,4 @@
+import { getPlatformUrl } from '~/utils/flipMarketplaceUrl'
 import { getMatches, type ClientModelFilterMatch as FilterMatch, type ClientModelStoredListing as StoredListing } from '~/src/api-client'
 
 export const useListingStore = defineStore('listing', () => {
@@ -57,68 +58,10 @@ export const useListingStore = defineStore('listing', () => {
   }
 
   function constructListingUrl(listing: StoredListing | undefined, lang: string): string | null {
-    if (!listing?.platform)
-      return null
-    if (!listing.id)
-      return null
-    return getUrl(listing.platform, listing.id, lang)
-  }
-
-  function getUrl(listing: NonNullable<StoredListing['platform']>, id: string, lang: string) {
-    if (listing === 'Kleinanzeigen') {
-      return `https://www.kleinanzeigen.de/s-anzeige/copy/${id}-1-1`
-    }
-    if (listing === 'Craigslist') {
-      console.log(id)
-      return `https://${id}`
-    }
-    if (listing === 'AutoScout24')
-      return `https://www.autoscout24.de/angebote/${id}`
-    // Map locale to domain
-    const localeDomainMap: Record<string, string> = {
-      'de': 'de',
-      'de-DE': 'de',
-      'de-AT': 'at',
-      'de-CH': 'ch',
-      'nl-NL': 'nl',
-      'nl-BE': 'be',
-      'pl-PL': 'pl',
-      'it-IT': 'it',
-      'pt-PT': 'pt',
-      'pt-BR': 'br',
-      'da-DK': 'dk',
-      'sv-SE': 'se',
-      'no-NO': 'no',
-      'fi-FI': 'fi',
-      'en-GB': 'co.uk',
-      'en-US': 'com',
-      'fr-FR': 'fr',
-      'es-ES': 'es',
-    }
-    const localDomain = localeDomainMap[lang] ?? 'com'
-    if (listing === 'Willhaben') {
-      return `https://www.willhaben.at/iad/${id.replace(/^\//, '')}`
-    }
-    if (listing === 'Gumtree') {
-      return `https://www.gumtree.com/p/redirect/redirect/${id}`
-    }
-    if (listing === 'Shpock') {
-      // Shpock only exists under de-de, whatever the UI language is
-      return `https://www.shpock.com/de-de/i/${id}`
-    }
-    if (listing === 'Marktplaats') {
-      if (id.includes('/')) {
-        return `https://www.marktplaats.nl${id}`
-      }
-      else {
-        return `https://www.marktplaats.nl/v/redirect/redirect/${id}-test`
-      }
-    }
-    if (listing === 'Vinted') {
-      return `https://www.vinted.de/items/${id}`
-    }
-    // fallback
-    return `https://ane.deals/auctions?platform=${listing.toString().toLowerCase()}&id=${encodeURIComponent(id)}`
+    if (!listing?.platform || !listing.id) return null
+    if (listing.platform === 'Ebay' && lang === 'en')
+      return `https://ebay.com/itm/${listing.id}`
+    return getPlatformUrl(listing.platform, listing.id, listing.attributes?.url)
   }
 
   return {

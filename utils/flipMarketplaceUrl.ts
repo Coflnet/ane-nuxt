@@ -1,7 +1,4 @@
-import type { Platform as GeneratedPlatform } from '../src/api-client/types.gen'
-
-/** The generated enum lags behind marketplaces the API already sends (Blocket). */
-type Platform = GeneratedPlatform | 'Blocket'
+import type { ClientModelPlatform as Platform } from '../src/api-client/types.gen'
 
 const canonicalMarketplaceHosts: Record<string, string[]> = {
   OLX: ['olx.pl', 'www.olx.pl'],
@@ -37,12 +34,16 @@ export function getPlatformUrl(platform: Platform | undefined, id: string | unde
       return `https://ebay.de/itm/${id}`
     case 'Facebook':
       return `https://www.facebook.com/marketplace/item/${id}`
+    case 'AutoScout24':
+      return `https://www.autoscout24.de/angebote/${id}`
+    case 'Craigslist':
+      return /^(?:[a-z0-9-]+\.)*craigslist\.org\//i.test(id) ? `https://${id}` : null
     case 'Willhaben':
       return `https://www.willhaben.at/iad/${id.replace(/^\//, '')}`
     case 'Shpock':
       return `https://www.shpock.com/de-de/i/${id}`
     case 'Marktplaats':
-      return id.includes('/')
+      return id.startsWith('/')
         ? `https://www.marktplaats.nl${id}`
         : `https://www.marktplaats.nl/v/redirect/redirect/${id}-test`
     case 'Vinted':
