@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { notificationTargetError } from '../utils/notifyDefault.ts'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
@@ -18,23 +19,41 @@ test('actual feed currency logic preserves explicit normalized currency and only
 })
 
 const saveSource = source.slice(source.indexOf('async function saveFlipFilter()'), source.indexOf('// --- Filters (persisted'))
-const save = new Function('filterName', 'userStore', 'hasSelectedCurrency', 'filters', 'filterNotifyType', 'filterNotifyTarget', 'addFilter', 'showSaveFilterDialog', 'push', 'useI18n',
-  'const referenceMode = { value: \'sold\' };\n' + stripTypeScriptTypes(saveSource) + '\nreturn saveFlipFilter')
+const save = new Function('filterName', 'userStore', 'hasSelectedCurrency', 'filters', 'filterNotifyType', 'filterTargets', 'addFilter', 'showSaveFilterDialog', 'push', 'notificationTargetError', 'connectPushNotifications',
+  'const referenceMode = { value: \'sold\' }, savingFlip = { value: false }, t = key => key;\n' + stripTypeScriptTypes(saveSource) + '\nreturn saveFlipFilter')
 
 test('actual save handler persists percentage threshold and selected comparison currency', async () => {
   for (const currency of ['EUR', 'PLN']) {
     let body
     const dialog = { value: true }
     const handler = save({ value: '50 percent' }, { token: 'test', user: { id: 'test' } }, { value: true },
-      { platforms: [], currency, search: '', minProfit: 0, minMarginPct: 50, minRefs: 0, category: '' }, { value: 'none' }, { value: '' },
+      { platforms: [], currency, search: '', minProfit: 0, minMarginPct: 50, minRefs: 0, category: '' }, { value: 'none' }, {},
       async (request) => { body = request.body }, dialog, {
         success() {},
         error() { assert.fail('save failed') },
-      }, () => ({ t: key => key }))
+      }, notificationTargetError)
     await handler()
     assert.deepEqual(body.filters, [{ name: 'IsFlipNotification', value: 'true' }, { name: 'ReferenceCurrency', value: currency }, { name: 'MinMarginPct', value: '50' }])
     assert.equal(dialog.value, false)
   }
+})
+
+test('flip saves wait for push, preserve the draft on failure and submit once on retry', async () => {
+  const name = { value: 'Consoles' }
+  const dialog = { value: true }
+  const requests = []
+  const tokens = ['', 'fresh-device']
+  const handler = save(name, { token: 'test' }, { value: true }, { platforms: [], currency: 'EUR' },
+    { value: 'firebase' }, {}, async ({ body }) => requests.push(body), dialog,
+    { success() {}, error() { assert.fail('save failed') } }, notificationTargetError, async () => tokens.shift())
+  await handler()
+  assert.equal(name.value, 'Consoles')
+  assert.equal(dialog.value, true)
+  assert.equal(requests.length, 0)
+  await Promise.all([handler(), handler()])
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].target, 'fresh-device')
+  assert.equal(dialog.value, false)
 })
 
 const comparableBody = source.match(/function hasComparableFlip\(item: Flip\): boolean \{([\s\S]*?)\n\}/)[1]
@@ -83,8 +102,8 @@ test('saved-alert handler emits canonical IncludePlatforms comma-separated value
   let body
   const handler = save({ value: 'source alert' }, { token: 'test', user: { id: 'test' } }, { value: true },
     { platforms: ['Ebay', 'Willhaben'], currency: 'EUR', search: '', minProfit: 0, minMarginPct: 0, minRefs: 0, category: '' },
-    { value: 'none' }, { value: '' }, async (request) => { body = request.body }, { value: true },
-    { success() {}, error() { assert.fail('save failed') } }, () => ({ t: key => key }))
+    { value: 'none' }, {}, async (request) => { body = request.body }, { value: true },
+    { success() {}, error() { assert.fail('save failed') } }, notificationTargetError)
   await handler()
   assert.deepEqual(body.filters.find(filter => filter.name === 'IncludePlatforms'), { name: 'IncludePlatforms', value: 'Ebay,Willhaben' })
 })

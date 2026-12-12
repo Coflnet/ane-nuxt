@@ -403,30 +403,41 @@
       <div
         v-if="showSaveFilterDialog"
         class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50"
-        @click.self="showSaveFilterDialog = false"
+        @click.self="!savingFlip && (showSaveFilterDialog = false)"
       >
-        <div class="bg-gray-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-700">
-          <h3 class="text-lg font-bold text-white mb-4">
+        <form
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="save-flip-title"
+          class="bg-gray-800 rounded-xl p-6 max-w-md w-full mx-4 shadow-2xl border border-gray-700 max-h-[90dvh] overflow-y-auto"
+          @submit.prevent="saveFlipFilter"
+          @keydown.esc="!savingFlip && (showSaveFilterDialog = false)"
+        >
+          <h3 id="save-flip-title" class="text-lg font-bold text-white mb-4">
             {{ $t('saveFlipFilter') }}
           </h3>
-          <div class="space-y-3">
+          <fieldset :disabled="savingFlip" class="space-y-3">
             <div>
-              <label class="text-xs text-gray-400">{{ $t('filterName') }}</label>
+              <label for="flip-name" class="text-xs text-gray-400">{{ $t('filterName') }}</label>
               <input
+                id="flip-name"
+                autofocus
                 v-model="filterName"
                 type="text"
+                required
                 :placeholder="$t('nameEg')"
                 class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white mt-1 focus:border-indigo-500 focus:outline-none"
               >
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ $t('notificationsChannels') }}</label>
+              <label for="flip-channel" class="text-xs text-gray-400">{{ $t('notificationsChannels') }}</label>
               <select
+                id="flip-channel"
                 v-model="filterNotifyType"
                 class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white mt-1 focus:border-indigo-500 focus:outline-none"
               >
                 <option value="firebase">
-                  {{ $t('webPush') }}
+                  {{ $t(userStore.isWebView ? 'pushNotification' : 'webPush') }}
                 </option>
                 <option value="discord">
                   {{ $t('sendDiscordNotifications') }}
@@ -440,39 +451,44 @@
               </select>
             </div>
             <div v-if="filterNotifyType === 'discord'">
-              <label class="text-xs text-gray-400">{{ $t('discordWebHookUrl') }}</label>
+              <label for="flip-discord" class="text-xs text-gray-400">{{ $t('discordWebHookUrl') }}</label>
               <input
-                v-model="filterNotifyTarget"
+                id="flip-discord"
+                v-model="filterTargets.discord"
                 type="text"
                 placeholder="https://discord.com/api/webhooks/..."
                 class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white mt-1 focus:border-indigo-500 focus:outline-none"
               >
             </div>
             <div v-if="filterNotifyType === 'email'">
-              <label class="text-xs text-gray-400">{{ $t('email') }}</label>
+              <label for="flip-email" class="text-xs text-gray-400">{{ $t('email') }}</label>
               <input
-                v-model="filterNotifyTarget"
+                id="flip-email"
+                v-model="filterTargets.email"
                 type="email"
                 placeholder="you@example.com"
                 class="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-sm text-white mt-1 focus:border-indigo-500 focus:outline-none"
               >
             </div>
-          </div>
+          </fieldset>
           <div class="flex gap-3 mt-5">
             <button
               class="flex-1 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors text-sm"
+              type="button"
+              :disabled="savingFlip"
               @click="showSaveFilterDialog = false"
             >
               {{ $t('cancel') }}
             </button>
             <button
               class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors text-sm font-medium"
-              @click="saveFlipFilter"
+              type="submit"
+              :disabled="savingFlip || !filterName.trim()"
             >
-              {{ $t('saveFilterNotify') }}
+              {{ $t(savingFlip ? 'loading' : filterNotifyType === 'none' ? 'createFilter' : 'saveFilterNotify') }}
             </button>
           </div>
-        </div>
+        </form>
       </div>
     </Teleport>
 
@@ -533,6 +549,7 @@
 </template>
 
 <script setup lang="ts">
+import { notificationTargetError } from '~/utils/notifyDefault'
 import { getRetailPriceGap } from '~/utils/retailFlip'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { client as apiClient } from '~/src/api-client/client.gen'
@@ -616,11 +633,13 @@ const isFlipperTier = computed(() => feedTier.value === 'flipper')
 const showSaveFilterDialog = ref(false)
 const filterName = ref('')
 const filterNotifyType = ref<'firebase' | 'discord' | 'email' | 'none'>('firebase')
-const filterNotifyTarget = ref('')
+const filterTargets = reactive({ email: '', discord: '' })
+const savingFlip = ref(false)
+const connectPushNotifications = usePushNotifications()
 
 async function saveFlipFilter() {
   if (referenceMode.value === 'retail') return
-  if (!filterName.value.trim()) return
+  if (savingFlip.value || !filterName.value.trim()) return
   if (!userStore.token) {
     await navigateTo(localePath('/login') + '?redirectTo=' + encodeURIComponent(route.fullPath))
     return
@@ -636,18 +655,24 @@ async function saveFlipFilter() {
   if (filters.minRefs > 0) filterData.push({ name: 'MinReferences', value: String(filters.minRefs) })
   if (filters.category) filterData.push({ name: 'ContainsKeyWord', value: JSON.stringify([filters.category]) })
 
-  const targetTypeMap: Record<string, ClientModelTargetType> = {
+  const targetTypeMap: Record<typeof filterNotifyType.value, ClientModelTargetType> = {
     firebase: 'FireBase',
     discord: 'DiscordWebhook',
     email: 'Email',
     none: 'Unknown',
   }
 
-  let target = ''
-  if (filterNotifyType.value === 'firebase') target = userStore.notificationToken || ''
-  else if (filterNotifyType.value !== 'none') target = filterNotifyTarget.value
-
+  const channel = filterNotifyType.value
+  const targetType = targetTypeMap[channel]
+  savingFlip.value = true
   try {
+    const target = channel === 'firebase' ? await connectPushNotifications() : channel === 'none' ? '' : filterTargets[channel].trim()
+    if (channel === 'firebase' && !target) return
+    const error = notificationTargetError(targetType, target)
+    if (error) {
+      push.error(t(error))
+      return
+    }
     await addFilter({
       composable: '$fetch',
       headers: { Authorization: `Bearer ${userStore.token}` },
@@ -656,17 +681,20 @@ async function saveFlipFilter() {
         name: filterName.value.trim(),
         filters: filterData,
         target,
-        targetType: targetTypeMap[filterNotifyType.value],
+        targetType,
       },
     })
     showSaveFilterDialog.value = false
     filterName.value = ''
-    filterNotifyTarget.value = ''
-    push.success(useI18n().t('filterSaved'))
+    filterTargets.email = ''
+    filterTargets.discord = ''
+    push.success(t(channel === 'none' ? 'alertSaved' : 'filterSaved'))
   }
-  catch (error) {
-    console.error('Failed to save filter:', error)
-    push.error(useI18n().t('errorSavingFilter'))
+  catch {
+    push.error(t('errorSavingFilter'))
+  }
+  finally {
+    savingFlip.value = false
   }
 }
 
