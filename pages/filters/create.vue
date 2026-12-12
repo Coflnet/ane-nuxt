@@ -128,8 +128,6 @@
 </template>
 
 <script setup lang="ts">
-import { getMessaging, getToken } from 'firebase/messaging'
-import { useFirebaseApp } from 'vuefire'
 import { getLocation } from '~/src/api-client'
 import type { ClientModelListingListener as ListingListener } from '~/src/api-client'
 import type { Filter, WireFilter } from '~/types/FilterType'
@@ -148,7 +146,7 @@ const route = useRoute()
 const localePath = useLocalePath()
 const filterStore = useFilterStore()
 const userStore = useUserStore()
-const firebaseApp = useFirebaseApp()
+const connectPushNotifications = usePushNotifications()
 // Injected during setup: onMounted only uses it after an await, where inject() no longer works and an
 // anonymous visitor would never be signed in (no token: no preview, no saving).
 const firebaseAuth = useFirebaseAuth()
@@ -395,13 +393,6 @@ function preselectNotification() {
   filter.value.notificationType = choice.type
   filter.value.notificationTarget = choice.target
   derivedNotify.value = { type: choice.type }
-  if (choice.type === 'FireBase') requestAppPushToken()
-}
-
-function requestAppPushToken() {
-  if (!userStore.isWebView || !window.sendToFlutter) return
-  window.sendToFlutter({ action: 'requestNotifications' })
-  if (!userStore.notificationToken) window.sendToFlutter({ action: 'generateNotificationToken' })
 }
 
 /** Attribute chips need the backend to support `Attributes`; prefilled chips are dropped otherwise. */
@@ -507,7 +498,7 @@ async function saveFilter() {
       return
     }
     referenceDirty.value = false
-    push.success('Filter successfully saved')
+    push.success(t('alertSaved'))
     savingFilter.value = false
     await navigateTo(localePath('/overview'))
   }
@@ -525,11 +516,13 @@ async function filterToCreate(preview = false): Promise<ListingListener | null> 
   const rawFilter = toRaw(filter.value)
   const filters = await handleFilters(preview)
   if (!filters) return null
+  const target = preview ? '' : await notificationTarget(rawFilter)
+  if (!preview && rawFilter.notificationType === 'FireBase' && !target) return null
   return {
     name: rawFilter.searchValue.slice(0, 12) || (styleMode.value ? t('styleSearch.title') : ''),
     userId: '',
     id: rawFilter.id,
-    target: preview ? '' : await notificationTarget(rawFilter),
+    target,
     targetType: preview ? 'Unknown' : rawFilter.notificationType,
     // FilterInfo.value is typed as `string` in the generated spec, but this pipeline
     // intentionally keeps boolean values (CommercialSeller) as they were saved.
@@ -539,6 +532,7 @@ async function filterToCreate(preview = false): Promise<ListingListener | null> 
 
 /** Side effects of saving with a channel: push token, remembered webhook/address. */
 async function notificationTarget(rawFilter: Filter): Promise<string> {
+  if (rawFilter.notificationType === 'Unknown') return ''
   if (rawFilter.notificationType === 'FireBase') return connectPushNotifications()
   if (rawFilter.notificationType === 'DiscordWebhook') userStore.notificationSettings.discord.webhookUrl = rawFilter.notificationTarget
   if (rawFilter.notificationType === 'Email') userStore.notificationSettings.email.address = rawFilter.notificationTarget
@@ -551,17 +545,6 @@ async function handleFilters(preview = false): Promise<WireFilter[] | null> {
   const location = rawFilter.zipcode ? await resolveLocation(rawFilter.zipcode, !preview) : null
   if (rawFilter.zipcode && !location) return null
   return buildFilters(rawFilter, wireContext(location))
-}
-
-async function connectPushNotifications(): Promise<string> {
-  if (userStore.isWebView) {
-    const token = userStore.notificationToken
-    userStore.notificationToken = ''
-    return token
-  }
-  const messaging = getMessaging(firebaseApp)
-  // vapid key is meant to be public
-  return await getToken(messaging, { vapidKey: 'BC2o4A75_oGlbklpFN4iVXjdZE3lg6Qci7EZg0NrsRAKyKmySam77NrlUAodBAzKhTECJGj-rgfdbQ0qzWUh9nU' })
 }
 
 useSeoMeta({

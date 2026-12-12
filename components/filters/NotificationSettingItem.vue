@@ -56,7 +56,6 @@
 import DefaultInputBox from '../ui/DefaultInputBox.vue'
 import type { Filter, TargetType } from '~/types/FilterType'
 
-const emit = defineEmits(['itemSelected'])
 const model = defineModel<string>()
 
 const props = defineProps<{
@@ -86,8 +85,6 @@ function selectNotificationType() {
 
   if (props.config.textInput) {
     model.value = props.config.predefinedValue
-    return
   }
-  emit('itemSelected')
 }
 </script>

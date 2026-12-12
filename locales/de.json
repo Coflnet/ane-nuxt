@@ -113,6 +113,8 @@
   "saveFilterNotify": "Speichern & Benachrichtigen",
   "saveFlipFilter": "Flip-Filter speichern & benachrichtigt werden",
   "filterSaved": "Filter gespeichert! Du wirst über passende Flips benachrichtigt.",
+  "alertSaved": "Filter gespeichert.",
+  "pushSetupFailed": "Push konnte nicht eingerichtet werden. Erlaube Benachrichtigungen auf diesem Gerät und versuche es erneut oder wähle einen anderen Kanal.",
   "errorSavingFilter": "Fehler beim Speichern des Filters",
   "enterDiscountCode": "Rabattcode",
   "apply": "Anwenden",

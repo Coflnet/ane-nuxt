@@ -580,5 +580,5 @@ export const useUserStore = defineStore('user', () => {
     deleteAccount,
   }
 }, {
-  persist: true,
+  persist: { omit: ['notificationToken'] },
 })

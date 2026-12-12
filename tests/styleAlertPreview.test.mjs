@@ -9,7 +9,7 @@ import { useStyleFeedback } from '../composables/useStyleFeedback.ts'
 const source = await readFile(new URL('../pages/filters/create.vue', import.meta.url), 'utf8')
 const serialize = stripTypeScriptTypes(source.slice(source.indexOf('async function filterToCreate('), source.indexOf('\nasync function handleFilters(')))
 
-function serializer(notificationType) {
+function serializer(notificationType, token = 'push-secret') {
   const filter = { value: { id: 3, searchValue: '', notificationType, notificationTarget: 'private-notification-secret' } }
   const userStore = { notificationSettings: { discord: { webhookUrl: 'unchanged' }, email: { address: 'unchanged' } } }
   let pushConnections = 0
@@ -17,7 +17,7 @@ function serializer(notificationType) {
   const create = new Function('filter', 'toRaw', 'connectPushNotifications', 'userStore', 'styleMode', 't', 'handleFilters', `${serialize}; return filterToCreate`)(
     filter, value => value, async () => {
       pushConnections++
-      return 'push-secret'
+      return token
     }, userStore, { value: true }, key => key,
     async () => [{ name: 'VisualSimilarityFilter', value: visual }, { name: 'SearchTerm', value: '' }],
   )
@@ -47,6 +47,12 @@ test('save still connects push notifications when explicitly saving', async () =
   assert.equal(fixture.pushConnections, 1)
   assert.equal(request.target, 'push-secret')
   assert.equal(request.targetType, 'FireBase')
+})
+
+test('a missing push token stops the save without falling back to the old device', async () => {
+  const fixture = serializer('FireBase', '')
+  assert.equal(await fixture.create(), null)
+  assert.equal(fixture.filter.value.notificationTarget, 'private-notification-secret')
 })
 
 test('save handler refuses unfinished image work before serialization or persistence', async () => {
@@ -312,6 +318,7 @@ test('explicitly saving with notifications off preserves the existing None choic
   const fixture = serializer('Unknown')
   const request = await fixture.create()
   assert.equal(request.targetType, 'Unknown')
+  assert.equal(request.target, '')
   assert.equal(fixture.pushConnections, 0)
   assert.deepEqual(fixture.userStore.notificationSettings, { discord: { webhookUrl: 'unchanged' }, email: { address: 'unchanged' } })
 })

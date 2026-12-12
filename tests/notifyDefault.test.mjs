@@ -16,7 +16,7 @@ test('a newest filter without notifications falls through to the next source', (
 
 test('push from the newest filter is only reused when it needs no new permission prompt', () => {
   const filters = [{ id: 9, targetType: 'FireBase', target: '-' }]
-  assert.equal(pickDefaultNotification({ ...base, filters, pushAllowed: true }).type, 'FireBase')
+  assert.deepEqual(pickDefaultNotification({ ...base, filters, pushAllowed: true }), { type: 'FireBase', target: '', derived: true })
   assert.equal(pickDefaultNotification({ ...base, filters, isLoggedIn: true, accountEmail: 'a@example.com' }).type, 'Email')
 })
 

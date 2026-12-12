@@ -15,8 +15,6 @@ declare global {
 export default defineNuxtPlugin(() => {
   if (import.meta.client) {
     window.updateNuxtMessage = async (message: string) => {
-      console.log('Nuxt.js received updateNuxtMessage:', message)
-      console.log(typeof message)
       const dataObject = JSON.parse(message) as { action: string, data: Record<string, unknown> }
       const messageData = dataObject['data']
       switch (dataObject['action']) {
@@ -33,10 +31,8 @@ export default defineNuxtPlugin(() => {
           errorMessage(messageData['message'] as string)
           break
         case 'setNotificationToken':
-          setNotificationToken(messageData['token'] as string)
+          useUserStore().notificationToken = typeof messageData.token === 'string' ? messageData.token.trim() : ''
           break
-        case 'log':
-          logFunction(messageData['message'] as string)
       }
     }
 
@@ -114,14 +110,5 @@ export default defineNuxtPlugin(() => {
 
   function errorMessage(message: string) {
     push.error(useI18n().t(message))
-  }
-
-  function setNotificationToken(token: string) {
-    useUserStore().notificationToken = token
-  }
-
-  function logFunction(message: string) {
-    console.log('got log')
-    push.info(`DEBUG: \n ${message}`)
   }
 })
