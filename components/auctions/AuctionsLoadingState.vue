@@ -9,10 +9,17 @@
     />
     <UiHeaderLabel :label="$t('noAuctions')" />
     <UiFooterLabel :label="$t('tryAdjustedFilters')" />
+    <NuxtLink
+      :to="localePath('/filters')"
+      class="mt-4 inline-block text-indigo-300 underline"
+    >
+      {{ $t('manageFilters') }}
+    </NuxtLink>
   </div>
 
   <div
     v-if="loading"
+    role="status"
     class="text-center text-sm text-slate-500 py-6 flex flex-col items-center mt-8"
   >
     <Icon
@@ -27,4 +34,5 @@
 import { Icon } from '#components'
 
 defineProps({ noAuctions: Boolean, loading: Boolean })
+const localePath = useLocalePath()
 </script>

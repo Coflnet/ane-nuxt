@@ -5,56 +5,21 @@ export const useListingStore = defineStore('listing', () => {
   const userStore = useUserStore()
   const recentMatches = ref<FilterMatch[]>([])
 
-  async function loadMatches() {
-    if (!userStore.token) {
-      console.error('No token found, can not load matches')
-      return
-    }
+  async function fetchMatches(limit: number, before?: string): Promise<FilterMatch[]> {
+    if (!userStore.token)
+      throw new Error('Sign in before loading matches')
 
-    recentMatches.value = []
-
-    const apiToken = `Bearer ${userStore.token}`
-
-    const response = await getMatches({
-      query: { limit: 6 },
+    const matches = await getMatches({
+      query: { limit, before },
       composable: '$fetch',
-      headers: { Authorization: apiToken },
+      headers: { Authorization: `Bearer ${userStore.token}` },
     })
-
-    recentMatches.value.push(...response)
-
-    // Handle there being no image
-    // so no need to handle it when accessing the iamge in ui
-    recentMatches.value = recentMatches.value.map((item) => {
-      if (item.listingData?.imageUrls?.length !== 0)
-        return item
-      if (item.listingData?.imageUrls) {
-        item.listingData.imageUrls[0] = ''
-      }
-      return item
-    })
-
-    recentMatches.value = recentMatches.value.sort((a, b) => {
-      return new Date(b.matchedAt ?? '').getTime() - new Date(a.matchedAt ?? '').getTime()
-    })
+    return matches.sort((a, b) => Date.parse(b.matchedAt ?? '') - Date.parse(a.matchedAt ?? ''))
   }
 
-  async function loadMoreMatches(loadedItems: FilterMatch[]): Promise<[boolean, FilterMatch[]]> {
-    const apiToken = `Bearer ${userStore.token}`
-
-    const response = await getMatches({
-      query: { limit: 21, before: loadedItems.at(-1)?.matchedAt ?? undefined },
-      composable: '$fetch',
-      headers: { Authorization: apiToken },
-    })
-
-    recentMatches.value.push(...response)
-
-    if (response.length == 0) {
-      return [false, loadedItems]
-    }
-
-    return [true, loadedItems]
+  async function loadMatches() {
+    recentMatches.value = []
+    recentMatches.value = await fetchMatches(6)
   }
 
   function constructListingUrl(listing: StoredListing | undefined, lang: string): string | null {
@@ -69,6 +34,6 @@ export const useListingStore = defineStore('listing', () => {
     constructListingUrl,
 
     loadMatches,
-    loadMoreMatches,
+    fetchMatches,
   }
 })
