@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
+import { notificationTargetError } from '../utils/notifyDefault.ts'
 import { useMatchingOffers } from '../composables/useMatchingOffers.ts'
 import { useStyleFeedback } from '../composables/useStyleFeedback.ts'
 
@@ -278,7 +279,7 @@ test('programmatic edits during saving stay in the form and retain the saved id 
   let finish
   const messages = []
   let navigation = 0
-  const state = { visualReady: { value: true }, feedback: { pending: { value: false } }, savingFilter: { value: false }, filter, referenceDirty: { value: true } }
+  const state = { notificationTargetError, visualReady: { value: true }, feedback: { pending: { value: false } }, savingFilter: { value: false }, filter, referenceDirty: { value: true } }
   const save = new Function(...Object.keys(state), 'filterToCreate', 'filterStore', 'push', 't', 'navigateTo', 'localePath', `let savedSnapshot; ${body}; return saveFilter`)(
     ...Object.values(state), async () => ({ filters: [] }), { saveFilter: () => new Promise((resolve) => { finish = resolve }) },
     { error: message => messages.push(message), success: message => messages.push(message) }, key => key, async () => { navigation++ }, value => value,

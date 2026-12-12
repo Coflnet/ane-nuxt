@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pickDefaultNotification } from '../utils/notifyDefault.ts'
+import { notificationTargetError, pickDefaultNotification } from '../utils/notifyDefault.ts'
 
 const base = { filters: [], isWebView: false, pushAllowed: false, isLoggedIn: false, savedEmail: '', accountEmail: '', savedDiscordWebhook: '' }
 
@@ -29,4 +29,14 @@ test('email needs a signed-in account; the saved address beats the account addre
 test('a saved Discord webhook, otherwise no notification', () => {
   assert.equal(pickDefaultNotification({ ...base, savedDiscordWebhook: 'https://discord.com/api/webhooks/1/x' }).type, 'DiscordWebhook')
   assert.deepEqual(pickDefaultNotification(base), { type: 'Unknown', target: '', derived: false })
+})
+
+test('notification validation follows the selected channel and permits existing digest intervals', () => {
+  const webhook = 'https://discord.com/api/webhooks/123456789012345678/example'
+  assert.equal(notificationTargetError('Email', 'user@example.com;30'), undefined)
+  assert.equal(notificationTargetError('DiscordWebhook', webhook), undefined)
+  assert.equal(notificationTargetError('Email', webhook), 'invalidEmail')
+  assert.equal(notificationTargetError('Email', ''), 'invalidEmail')
+  assert.equal(notificationTargetError('DiscordWebhook', 'user@example.com'), 'invalidDiscordWebhook')
+  assert.equal(notificationTargetError('Unknown', ''), undefined)
 })

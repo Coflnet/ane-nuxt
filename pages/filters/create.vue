@@ -139,7 +139,7 @@ import type { FilterPrefill } from '~/utils/filterPrefill'
 import { buildFilters, defaultFilterState, parseFilters } from '~/utils/filterWire'
 import { applyManualCardmarketPrice, isCardmarketProductUrl, applyReferenceListing, applyReferencePrices, clearReference, initialPriceSelectors } from '~/utils/referencePreview'
 import { ABOVE_MAX_FACTOR } from '~/utils/overCapOffers'
-import { pickDefaultNotification } from '~/utils/notifyDefault'
+import { notificationTargetError, pickDefaultNotification } from '~/utils/notifyDefault'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -480,6 +480,12 @@ function wireContext(location: [string, string] | null) {
 
 async function saveFilter() {
   if (!visualReady.value || feedback.pending.value || savingFilter.value) return
+  const error = notificationTargetError(filter.value.notificationType, filter.value.notificationTarget)
+  if (error) {
+    openBranch.value = 'notify'
+    push.error(t(error))
+    return
+  }
   try {
     savingFilter.value = true
     const submittedSnapshot = JSON.stringify(filter.value)
@@ -490,6 +496,8 @@ async function saveFilter() {
       return
     }
     const saved = await filterStore.saveFilter(f)
+    if (f.targetType === 'DiscordWebhook') userStore.notificationSettings.discord.webhookUrl = f.target!
+    if (f.targetType === 'Email') userStore.notificationSettings.email.address = f.target!
     const unchanged = JSON.stringify(filter.value) === submittedSnapshot && visualReady.value && !feedback.pending.value
     if (saved?.id) filter.value.id = saved.id
     savedSnapshot = JSON.stringify({ ...JSON.parse(submittedSnapshot), id: filter.value.id })
@@ -516,7 +524,9 @@ async function filterToCreate(preview = false): Promise<ListingListener | null> 
   const rawFilter = toRaw(filter.value)
   const filters = await handleFilters(preview)
   if (!filters) return null
-  const target = preview ? '' : await notificationTarget(rawFilter)
+  const target = preview || rawFilter.notificationType === 'Unknown'
+    ? ''
+    : rawFilter.notificationType === 'FireBase' ? await connectPushNotifications() : rawFilter.notificationTarget.trim()
   if (!preview && rawFilter.notificationType === 'FireBase' && !target) return null
   return {
     name: rawFilter.searchValue.slice(0, 12) || (styleMode.value ? t('styleSearch.title') : ''),
@@ -528,15 +538,6 @@ async function filterToCreate(preview = false): Promise<ListingListener | null> 
     // intentionally keeps boolean values (CommercialSeller) as they were saved.
     filters: filters as unknown as ListingListener['filters'],
   }
-}
-
-/** Side effects of saving with a channel: push token, remembered webhook/address. */
-async function notificationTarget(rawFilter: Filter): Promise<string> {
-  if (rawFilter.notificationType === 'Unknown') return ''
-  if (rawFilter.notificationType === 'FireBase') return connectPushNotifications()
-  if (rawFilter.notificationType === 'DiscordWebhook') userStore.notificationSettings.discord.webhookUrl = rawFilter.notificationTarget
-  if (rawFilter.notificationType === 'Email') userStore.notificationSettings.email.address = rawFilter.notificationTarget
-  return rawFilter.notificationTarget
 }
 
 /** The wire filters, or null when the zip code cannot be resolved. */
