@@ -2677,7 +2677,7 @@ function applySearchResponse(response: SearchProductsResponse, append: boolean) 
         }
       }
     }
-    totalResults.value = response?.total || 0
+    totalResults.value = append && !response?.products?.length ? allProducts.value.length : response?.total || 0
 
     // Update battery range from attribute buckets
     const batteryBuckets = attributeBuckets.value['battery']

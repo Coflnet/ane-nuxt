@@ -462,6 +462,20 @@ test('dragging a price slider keeps the opposite empty budget bound unbounded', 
 })
 
 
+test('an empty next page stops pagination even if the advertised total is stale', async () => {
+  const page = await lifecycle()
+  try {
+    await mainResults(page)
+    const next = page.performSearch(true)
+    page.requests[1].resolve({ priceCurrency: 'SEK', products: [], total: 2 })
+    await next
+    assert.deepEqual(page.allProducts.value.map(product => product.id), ['first'])
+    assert.equal(page.totalResults.value, 1)
+    assert.equal(page.searchError.value, false)
+  }
+  finally { page.stop() }
+})
+
 test('failed appended page preserves results and exact filter scope; retry cannot append twice while active', async () => {
   const filters = { query: 'Knipex', platforms: 'Blocket', country: 'SE', priceCurrency: 'SEK', minPrice: 10, maxPrice: 500,
     attributes: ['article_number:95 31 250', 'length_mm_max:320'], condition: 'used', sortBy: 'price_asc', lat: 59.3, lon: 18.1, maxDistanceKm: 25 }
