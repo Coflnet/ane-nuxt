@@ -1189,6 +1189,7 @@
   "locationSet": "Location set",
   "useMyLocation": "Use my location",
   "browseCategories": "Browse Categories",
+  "categoriesUnavailable": "Categories couldn’t load. Try again or search for a product above.",
   "moreCategories": "Other / more categories",
   "moreCategoriesHint": "Missing your category?",
   "moreCategoriesTitle": "Why only these categories?",

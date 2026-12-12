@@ -38,7 +38,8 @@ async function searchPage(query, respond = () => ({})) {
     const batteryRangeMin = ref(0), batteryRangeMax = ref(100), batteryFilterMin = ref(0), batteryFilterMax = ref(100);
     const hasSpecRangeSelection = ref(false), hasSearched = ref(true), distanceFilterKm = ref(50);
     const priceRangeMin = ref(0), priceRangeMax = ref(1000), priceFilterMin = ref(0), priceFilterMax = ref(1000);
-    const PAGE_SIZE = 20, urlToNumeric = ref({}), germanLabelBySlug = ref({});
+    const PAGE_SIZE = 20, urlToNumeric = ref({}), germanLabelBySlug = ref({ [route.query.category]: route.query.category });
+    const toApiSlug = value => value;
     const resolveSearchCategoryParam = value => value;
     let searchSeq = 0, retrySubmissionId;
     const takeSearchSubmission = () => undefined;

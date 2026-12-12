@@ -63,6 +63,7 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
     takeSearchSubmission: () => submissionId,
     buildSearchParams: offset => buildParams ? buildParams(route.query, offset) : { ...route.query },
     fetchTopLevelCategories: async () => {}, ensureGermanLabels: async () => {}, syncPrevQuery: () => {},
+    germanLabelBySlug: ref({}), toApiSlug: slug => slug,
     loadingMore: ref(false), manualLoading: ref(false), searchError: ref(false), hasSearched: ref(false),
     allProducts: ref([]), totalResults: ref(0),
     nativeScopedPrice,
@@ -101,6 +102,23 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
   await Promise.resolve()
   return { ...state, ...actions, requests, boundsRequests, ready: () => readyCallbacks.forEach(callback => callback()), stop: () => effects.stop() }
 }
+
+test('changing categories while the labels load sends only the latest search', async () => {
+  const page = await lifecycle()
+  try {
+    page.selectedCategory.value = '42'
+    const pending = page.performSearch()
+    assert.equal(page.requests.length, 1, 'only the initial search has started')
+    page.selectedCategory.value = ''
+    const latest = page.performSearch()
+    await pending
+    assert.equal(page.requests.length, 2)
+    page.requests[1].resolve({ priceCurrency: 'SEK', products: [{ id: 'latest' }] })
+    await latest
+    assert.equal(page.allProducts.value[0].id, 'latest')
+  }
+  finally { page.stop() }
+})
 
 test('a late initial client response cannot overwrite a newer native-currency filter search or keep its spinner active', async () => {
   const page = await lifecycle()

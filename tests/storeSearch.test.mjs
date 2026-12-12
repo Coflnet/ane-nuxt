@@ -67,6 +67,7 @@ async function searchPage(query, { ssr = false, respond = () => ({ products: [],
     const PAGE_SIZE = 20, urlToNumeric = ref({ tools: '123' }), germanLabelBySlug = ref({ '123': 'Werkzeug' });
     let searchSeq = 0, retrySubmissionId;
     const takeSearchSubmission = () => undefined;
+    const toApiSlug = value => urlToNumeric.value[value] || value;
     ${selected}
     ${initial}
     ${script.slice(watcher.start, watcher.end)}

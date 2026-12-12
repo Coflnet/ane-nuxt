@@ -8,6 +8,9 @@ interface UnifiedCategory {
   attributes?: Record<string, string> | null
 }
 
+// Keep in-flight requests out of the SSR payload and isolated per Nuxt app.
+const pending = new WeakMap<object, Partial<Record<'en' | 'de', Promise<UnifiedCategory[]>>>>()
+
 /** Convert a label like "Baby & Kleinkind" → "baby-kleinkind" */
 function labelToUrlSlug(label: string): string {
   return label
@@ -23,10 +26,12 @@ export function useCategories() {
   // Category labels come from the API in the UI language (German fallback for untranslated nodes).
   const { locale } = useI18n({ useScope: 'global' })
   const lang = () => categoryLabelLanguage(locale.value)
+  const app = useNuxtApp()
 
   const topLevelCategories = useState<UnifiedCategory[]>('topLevelCategories', () => [])
   const subCategories = useState<Record<string, UnifiedCategory[]>>('subCategories', () => ({}))
   const loadingCategories = useState<boolean>('loadingCategories', () => false)
+  const categoriesError = useState<boolean>('categoriesError', () => false)
 
   // Bidirectional mappings: numericSlug <-> urlSlug
   const numericToUrl = useState<Record<string, string>>('catNumericToUrl', () => ({}))
@@ -75,18 +80,23 @@ export function useCategories() {
     }
   }
 
-  /**
-   * Fetch the German label for every category slug once, independent of the current UI
-   * language. The product-counts API is keyed by German label, so this lets counts be
-   * resolved correctly no matter which language the category tiles are displayed in.
-   */
+  function loadCategories(language: 'en' | 'de') {
+    const requests = pending.get(app) ?? {}
+    pending.set(app, requests)
+    return requests[language] ??= $fetch<UnifiedCategory[]>(`${API_BASE}/api/Categories/top-level`, { query: { lang: language } })
+      .then((data) => {
+        if (language === 'de') {
+          for (const cat of data || []) registerGermanLabel(cat)
+        }
+        return data || []
+      })
+      .finally(() => { requests[language] = undefined })
+  }
+
   async function ensureGermanLabels() {
     if (Object.keys(germanLabelBySlug.value).length > 0) return
     try {
-      const data = await $fetch<UnifiedCategory[]>(`${API_BASE}/api/Categories/top-level`, { query: { lang: 'de' } })
-      for (const cat of data || []) {
-        registerGermanLabel(cat)
-      }
+      await loadCategories('de')
     }
     catch (e) {
       console.error('Failed to fetch German category labels', e)
@@ -126,29 +136,34 @@ export function useCategories() {
   async function fetchTopLevelCategories() {
     ensureLanguage()
     if (topLevelCategories.value.length > 0) return topLevelCategories.value
+    const language = lang()
     loadingCategories.value = true
+    categoriesError.value = false
     try {
-      const data = await $fetch<UnifiedCategory[]>(`${API_BASE}/api/Categories/top-level`, { query: { lang: lang() } })
-      topLevelCategories.value = data || []
-      for (const cat of topLevelCategories.value) {
-        registerCategory(cat)
-      }
+      const data = await loadCategories(language)
+      if (language !== categoriesLang.value) return []
+      if (topLevelCategories.value.length) return topLevelCategories.value
+      for (const cat of data) registerCategory(cat)
+      topLevelCategories.value = data
       return topLevelCategories.value
     }
     catch (e) {
+      if (language === categoriesLang.value) categoriesError.value = true
       console.error('Failed to fetch top-level categories', e)
       return []
     }
     finally {
-      loadingCategories.value = false
+      if (language === categoriesLang.value) loadingCategories.value = false
     }
   }
 
   async function fetchSubCategories(parentSlug: string) {
     ensureLanguage()
     if (subCategories.value[parentSlug]) return subCategories.value[parentSlug]
+    const language = lang()
     try {
-      const data = await $fetch<UnifiedCategory[]>(`${API_BASE}/api/Categories/${parentSlug}/subcategories`, { query: { lang: lang() } })
+      const data = await $fetch<UnifiedCategory[]>(`${API_BASE}/api/Categories/${parentSlug}/subcategories`, { query: { lang: language } })
+      if (language !== categoriesLang.value) return []
       subCategories.value[parentSlug] = data || []
       for (const cat of subCategories.value[parentSlug]) {
         registerCategory(cat)
@@ -165,6 +180,7 @@ export function useCategories() {
     topLevelCategories,
     subCategories,
     loadingCategories,
+    categoriesError,
     fetchTopLevelCategories,
     fetchSubCategories,
     numericToUrl,

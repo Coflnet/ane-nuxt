@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { searchCurrency } from '../utils/searchCurrency.ts'
 import { parseOfferFilterQuery } from '../utils/offerFilters.ts'
 import { attributeValues } from '../utils/facetSearch.ts'
@@ -13,17 +13,18 @@ const functionSource = name => source.match(new RegExp(`function ${name}\\([\\s\
 
 // Execute the page's actual setup state, eager SSR fetcher and request builder. Only I/O is stubbed.
 async function initialPage(query) {
-  const requests = []
+  const requests = [], counts = []
   let initialRequest, mounted
   const state = {
     route: reactive({ query: { ...query }, fullPath: '/search' }), ref, computed,
+    watch, isSearchMode: ref(true),
     searchCurrency, parseOfferFilterQuery, attributeValues, SPEC_RANGE_PARAMS, buildSpecApiFilters, hasInvalidMeasurementRange,
     useUserLocation: () => ({ requestBrowserPosition() { throw new Error('SSR must not request browser position') } }),
     PAGE_SIZE: Number(source.match(/const PAGE_SIZE = (\d+)/)[1]),
     selectedBatteryMin: ref(undefined), selectedBatteryMax: ref(undefined),
     invalidMeasurementRange: computed(() => hasInvalidMeasurementRange(query)),
     fetchTopLevelCategories: async () => {}, ensureGermanLabels: async () => {},
-    fetchGlobalCategoryCounts() {}, ensureCountsBySlug() {}, setupScrollObserver() {}, lookupZipCode: async () => {},
+    fetchGlobalCategoryCounts() { counts.push('global') }, ensureCountsBySlug() { counts.push('slug') }, setupScrollObserver() {}, lookupZipCode: async () => {},
     applySearchResponse() {}, hasSearched: ref(false), searchError: ref(false),
     searchProducts: async ({ query }) => {
       requests.push(query)
@@ -42,7 +43,7 @@ async function initialPage(query) {
     ${initial}; function performSearch() { return searchProducts({ query: buildSearchParams() }) }; ${mount}`
   new Function('state', `with (state) { ${stripTypeScriptTypes(code).replaceAll('import.meta.server', 'true')} }`)(state)
   await initialRequest
-  return { requests, mount: () => mounted() }
+  return { requests, mount: () => mounted(), counts, isSearchMode: state.isSearchMode }
 }
 
 const nearby = {
@@ -64,6 +65,10 @@ test('mount does not issue a second nearby request after setup already fetched t
   const page = await initialPage(nearby)
   await page.mount()
   assert.equal(page.requests.length, 1)
+  assert.deepEqual(page.counts, [])
+  page.isSearchMode.value = false
+  await nextTick()
+  assert.deepEqual(page.counts, ['global', 'slug'])
 })
 
 test('finite zero and negative URL coordinates retain their exact nearby scope', async () => {

@@ -1189,6 +1189,7 @@
   "locationSet": "Standort gesetzt",
   "useMyLocation": "Meinen Standort verwenden",
   "browseCategories": "Kategorien durchsuchen",
+  "categoriesUnavailable": "Kategorien konnten nicht geladen werden. Versuche es erneut oder suche oben nach einem Produkt.",
   "moreCategories": "Andere / weitere Kategorien",
   "moreCategoriesHint": "Deine Kategorie fehlt?",
   "moreCategoriesTitle": "Warum nur diese Kategorien?",

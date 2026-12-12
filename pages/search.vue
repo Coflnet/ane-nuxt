@@ -1214,6 +1214,20 @@
         />
       </div>
       <div
+        v-else-if="categoriesError"
+        role="alert"
+        class="text-center text-slate-300"
+      >
+        <p>{{ $t('categoriesUnavailable') }}</p>
+        <button
+          type="button"
+          class="mt-3 min-h-11 rounded-lg bg-blue-600 px-5 text-white hover:bg-blue-500"
+          @click="fetchTopLevelCategories()"
+        >
+          {{ $t('retry') }}
+        </button>
+      </div>
+      <div
         v-else
         class="grid grid-cols-2 md:grid-cols-4 gap-4"
       >
@@ -1386,7 +1400,7 @@ const { t, locale } = useI18n()
 // this after that call left those bindings in the temporal dead zone during that first,
 // eager call whenever `?category=` was present, throwing a ReferenceError before any
 // search request was even made.
-const { topLevelCategories, loadingCategories, fetchTopLevelCategories, fetchSubCategories, toUrlSlug, toApiSlug, urlToNumeric, slugToLabel, germanLabelBySlug, ensureGermanLabels, countsBySlug, ensureCountsBySlug } = useCategories()
+const { topLevelCategories, loadingCategories, categoriesError, fetchTopLevelCategories, fetchSubCategories, toUrlSlug, toApiSlug, urlToNumeric, slugToLabel, germanLabelBySlug, ensureGermanLabels, countsBySlug, ensureCountsBySlug } = useCategories()
 
 // URL-derived state
 const searchQuery = computed(() => (route.query.q as string) || '')
@@ -2093,9 +2107,14 @@ function searchInCurrentCategory() {
 // Load top-level categories on mount
 onMounted(async () => {
   fetchTopLevelCategories()
-  fetchGlobalCategoryCounts()
-  ensureGermanLabels()
-  ensureCountsBySlug()
+  // Only the category browser needs global counts. A results page uses its own buckets.
+  function loadBrowserCounts() {
+    fetchGlobalCategoryCounts()
+    ensureGermanLabels()
+    ensureCountsBySlug()
+  }
+  if (isSearchMode.value) watch(isSearchMode, loadBrowserCounts, { once: true })
+  else loadBrowserCounts()
   setupScrollObserver()
   // Restore country from URL
   const urlCountry = route.query.country as string
@@ -2505,6 +2524,10 @@ async function performSearch(append = false, submissionId?: string) {
   hasSearched.value = true
 
   try {
+    if (!append && selectedCategory.value && !germanLabelBySlug.value[toApiSlug(selectedCategory.value)]) {
+      await Promise.all([fetchTopLevelCategories(), ensureGermanLabels()])
+      if (seq !== searchSeq) return
+    }
     const offset = append ? allProducts.value.length : 0
     const params: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(offset), includePriceBounds: false }
     if (!append && submissionId) params.submissionId = submissionId
