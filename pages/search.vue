@@ -1360,6 +1360,7 @@
 </template>
 
 <script setup lang="ts">
+import type { FetchContext } from 'ofetch'
 import { useI18n } from 'vue-i18n'
 import { getLocation, searchProducts } from '~/src/api-client'
 import { client as apiClient } from '~/src/api-client/client.gen'
@@ -1645,15 +1646,14 @@ let initialSubmissionId = import.meta.server ? undefined : takeSearchSubmission(
 const initialRequest = new AbortController()
 let resultsRequest = initialRequest
 
-function fetchResults(signal: AbortSignal, offset: number, submissionId?: string) {
-  const query: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(offset), includePriceBounds: false }
+function fetchResults(params: ReturnType<typeof buildSearchParams>, signal: AbortSignal, submissionId?: string) {
+  const query: Record<string, string | number | string[] | boolean> = { ...params, includePriceBounds: false }
   if (submissionId) query.submissionId = submissionId
-  return searchProducts({
-    query,
-    retry: 0,
-    // Attach the signal after the generated client has deep-cloned its options.
-    onRequest: ({ options }) => { options.signal = signal },
-  })
+  // Only pass a callback to the SDK. It clones options before running this hook.
+  const onRequest = ({ options }: FetchContext) => {
+    options.signal = signal
+  }
+  return searchProducts({ query, retry: 0, onRequest })
 }
 
 const { data: initialSearch, loading: initialLoading, error: initialError } = useRaceableAsyncData(
@@ -1674,7 +1674,10 @@ const { data: initialSearch, loading: initialLoading, error: initialError } = us
     const submissionId = initialSubmissionId
     initialSubmissionId = undefined
     retrySubmissionId = submissionId
-    const request = labelsReady.then(() => initialRequest.signal.aborted ? null : fetchResults(initialRequest.signal, 0, submissionId))
+    const request = labelsReady.then(() => {
+      if (initialRequest.signal.aborted) return null
+      return fetchResults(buildSearchParams(0), initialRequest.signal, submissionId)
+    })
     if (import.meta.server) {
       // Watchers do not run during SSR, so apply the result right here; otherwise
       // the server renders the category browser and the client swaps in results
@@ -2552,7 +2555,8 @@ async function performSearch(append = false, submissionId?: string) {
       await Promise.all([fetchTopLevelCategories(), ensureGermanLabels()])
       if (request.signal.aborted) return
     }
-    const response = await fetchResults(request.signal, append ? allProducts.value.length : 0, append ? undefined : submissionId)
+    const params = buildSearchParams(append ? allProducts.value.length : 0)
+    const response = await fetchResults(params, request.signal, append ? undefined : submissionId)
     if (request.signal.aborted) return
     searchError.value = false
     applySearchResponse(response, append)
