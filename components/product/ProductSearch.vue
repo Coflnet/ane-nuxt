@@ -1,7 +1,6 @@
 <template>
   <div class="w-full max-w-2xl mx-auto">
     <form
-      ref="containerRef"
       class="relative group"
       role="search"
       @submit.prevent="handleSearch"
@@ -29,10 +28,12 @@
           role="combobox"
           aria-autocomplete="list"
           :aria-expanded="isDropdownVisible"
-          :aria-controls="listboxId"
+          :aria-busy="isLoading"
+          :aria-controls="isDropdownVisible ? listboxId : undefined"
           :aria-activedescendant="isDropdownVisible && highlightIndex >= 0 ? optionId(highlightIndex) : undefined"
           @input="onInput"
           @focus="onFocus"
+          @blur="closeDropdown"
           @keydown.down.prevent="moveHighlight(1)"
           @keydown.up.prevent="moveHighlight(-1)"
           @keydown.escape.prevent="onEscape"
@@ -40,7 +41,7 @@
         <button
           v-if="query"
           type="button"
-          class="p-2 text-slate-500 hover:text-white transition-colors"
+          class="grid size-11 shrink-0 place-items-center text-slate-400 hover:text-white transition-colors"
           :aria-label="$t('clearSearch', 'Clear search')"
           @click="clearQuery"
         >
@@ -60,7 +61,7 @@
         <div class="pr-2">
           <button
             type="submit"
-            class="p-2 text-slate-400 hover:text-white transition-colors"
+            class="grid size-11 place-items-center text-slate-300 hover:text-white transition-colors"
             :aria-label="$t('search', 'Search')"
           >
             <Icon
@@ -76,7 +77,8 @@
         v-if="isDropdownVisible"
         :id="listboxId"
         role="listbox"
-        class="absolute z-50 mt-2 w-full bg-slate-800 rounded-lg shadow-2xl ring-1 ring-slate-700/50 overflow-hidden text-left"
+        :aria-label="$t('search')"
+        class="absolute z-50 mt-2 w-full max-h-[50dvh] overflow-y-auto overscroll-contain bg-slate-800 rounded-lg shadow-2xl ring-1 ring-slate-700/50 text-left"
       >
         <!-- Category suggestions -->
         <div
@@ -90,12 +92,13 @@
             v-for="(cat, i) in categorySuggestions"
             :id="optionId(i)"
             :key="'cat-' + cat.slug"
+            tabindex="-1"
             type="button"
             role="option"
             :aria-selected="highlightIndex === i"
             class="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors"
             :class="highlightIndex === i ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-700/50'"
-            @mouseenter="hoverOption(i)"
+            @mousemove="hoverOption(i)"
             @mousedown.prevent
             @click="selectCategory(cat)"
           >
@@ -123,12 +126,13 @@
             v-for="(s, i) in suggestions"
             :id="optionId(i + categorySuggestions.length)"
             :key="'prod-' + (s.seoId ?? s.text)"
+            tabindex="-1"
             type="button"
             role="option"
             :aria-selected="highlightIndex === i + categorySuggestions.length"
             class="w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors"
             :class="highlightIndex === (i + categorySuggestions.length) ? 'bg-slate-700 text-white' : 'text-slate-300 hover:bg-slate-700/50'"
-            @mouseenter="hoverOption(i + categorySuggestions.length)"
+            @mousemove="hoverOption(i + categorySuggestions.length)"
             @mousedown.prevent
             @click="selectSuggestion(s)"
           >
@@ -165,6 +169,15 @@
           </button>
         </div>
       </div>
+      <button
+        v-else-if="showDropdown && !isLoading"
+        type="submit"
+        tabindex="-1"
+        class="absolute z-50 mt-2 block w-full truncate rounded-lg bg-slate-800 px-4 py-3 text-left text-blue-300 shadow-xl ring-1 ring-slate-700 hover:bg-slate-700"
+        @mousedown.prevent
+      >
+        {{ $t('searchAllProductsFor', { query: query.trim() }) }}
+      </button>
     </form>
   </div>
 </template>
@@ -214,9 +227,8 @@ const categorySuggestions = ref<CategorySuggestion[]>([])
 const showDropdown = ref(false)
 const highlightIndex = ref(-1)
 const isLoading = ref(false)
-const containerRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
-const { topLevelCategories, fetchTopLevelCategories, slugToLabel } = useCategories()
+const { fetchTopLevelCategories, slugToLabel } = useCategories()
 const listboxId = useId()
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
@@ -242,7 +254,7 @@ watch(() => props.initialQuery, (newQuery) => {
     cancelPendingSuggestions()
     suggestions.value = []
     categorySuggestions.value = []
-    showDropdown.value = false
+    closeDropdown()
   }
 })
 
@@ -259,30 +271,28 @@ function cancelPendingSuggestions() {
 function onInput() {
   const q = query.value.trim()
   cancelPendingSuggestions()
-  highlightIndex.value = -1
-  highlightFromKeyboard = false
-
-  if (q.length < 2) {
-    suggestions.value = []
-    categorySuggestions.value = []
-    showDropdown.value = false
-    return
-  }
+  closeDropdown()
+  suggestions.value = []
+  categorySuggestions.value = []
+  if (q.length < 2) return
 
   debounceTimer = setTimeout(() => fetchSuggestions(q), SUGGEST_DEBOUNCE_MS)
 }
 
 function onFocus() {
-  if (totalOptions.value > 0 && query.value.trim().length >= 2) {
-    showDropdown.value = true
-  }
+  showDropdown.value = query.value.trim().length >= 2 && (totalOptions.value > 0 || isLoading.value)
+}
+
+function closeDropdown() {
+  showDropdown.value = false
+  highlightIndex.value = -1
+  highlightFromKeyboard = false
 }
 
 function onEscape() {
-  if (isDropdownVisible.value) {
-    showDropdown.value = false
-    highlightIndex.value = -1
-    highlightFromKeyboard = false
+  if (showDropdown.value || isLoading.value || debounceTimer) {
+    cancelPendingSuggestions()
+    closeDropdown()
   }
   else if (query.value) {
     clearQuery()
@@ -294,50 +304,44 @@ function clearQuery() {
   query.value = ''
   suggestions.value = []
   categorySuggestions.value = []
-  showDropdown.value = false
-  highlightIndex.value = -1
-  highlightFromKeyboard = false
+  closeDropdown()
   inputRef.value?.focus()
 }
 
 async function fetchSuggestions(q: string) {
+  debounceTimer = null
   const controller = new AbortController()
   suggestAbort = controller
   isLoading.value = true
+  showDropdown.value = document.activeElement === inputRef.value
 
-  try {
-    const [productResults, categoryResults] = await Promise.all([
-      $fetch<ProductSuggestion[]>(`${apiBase}/api/Product/suggest`, {
-        params: { q, limit: 6 },
-        signal: controller.signal,
-      }).catch(() => [] as ProductSuggestion[]),
-      topLevelCategories.value.length > 0
-        ? Promise.resolve(topLevelCategories.value)
-        : fetchTopLevelCategories(),
-    ])
-
-    // A newer keystroke or a submitted search superseded this request
-    if (controller.signal.aborted || query.value.trim() !== q) return
-
-    suggestions.value = productResults || []
-    categorySuggestions.value = collectCategorySuggestions(categoryResults || [], q).slice(0, 4)
-    highlightIndex.value = -1
-    highlightFromKeyboard = false
-    showDropdown.value = totalOptions.value > 0 && document.activeElement === inputRef.value
-  }
-  catch {
-    if (!controller.signal.aborted) {
-      suggestions.value = []
-      categorySuggestions.value = []
-    }
-  }
-  finally {
-    if (suggestAbort === controller) {
-      suggestAbort = null
-      isLoading.value = false
-    }
+  // Either source can be slow or unavailable. Show each as soon as it arrives.
+  await Promise.allSettled([
+    $fetch<ProductSuggestion[]>(`${apiBase}/api/Product/suggest`, {
+      params: { q, limit: 6 },
+      signal: controller.signal,
+      retry: 0,
+    }).then((products) => {
+      if (!controller.signal.aborted) suggestions.value = products || []
+    }),
+    fetchTopLevelCategories().then((categories) => {
+      if (controller.signal.aborted) return
+      categorySuggestions.value = collectCategorySuggestions(categories, q)
+      // Categories are inserted above products. Keep Enter on the same product.
+      if (highlightIndex.value >= 0) highlightIndex.value += categorySuggestions.value.length
+    }),
+  ])
+  if (suggestAbort === controller) {
+    suggestAbort = null
+    isLoading.value = false
   }
 }
+
+watch(highlightIndex, (index) => {
+  if (index >= 0 && highlightFromKeyboard) {
+    document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' })
+  }
+}, { flush: 'post' })
 
 function moveHighlight(dir: number) {
   if (totalOptions.value === 0) return
@@ -346,7 +350,8 @@ function moveHighlight(dir: number) {
     showDropdown.value = true
     return
   }
-  highlightIndex.value = (highlightIndex.value + dir + totalOptions.value) % totalOptions.value
+  const current = highlightIndex.value < 0 && dir < 0 ? 0 : highlightIndex.value
+  highlightIndex.value = (current + dir + totalOptions.value) % totalOptions.value
   highlightFromKeyboard = true
 }
 
@@ -359,9 +364,7 @@ function handleSearch() {
   // Only a visible option chosen with the arrow keys may take over Enter
   const highlighted = isDropdownVisible.value && highlightFromKeyboard ? highlightIndex.value : -1
   cancelPendingSuggestions()
-  showDropdown.value = false
-  highlightIndex.value = -1
-  highlightFromKeyboard = false
+  closeDropdown()
 
   if (highlighted >= 0) {
     const catLen = categorySuggestions.value.length
@@ -426,27 +429,19 @@ function collectCategorySuggestions(categories: UnifiedCategory[], searchTerm: s
 
   const matches: CategorySuggestion[] = []
 
-  function visit(category: UnifiedCategory, parentLabels: string[]) {
-    const label = category.label || ''
-    const haystack = normalizeSearchText([...parentLabels, label].join(' '))
-
-    if (haystack.includes(normalizedSearch)) {
-      matches.push({
-        label,
-        slug: category.slug,
-        path: parentLabels.join(' / '),
-      })
-    }
-
-    for (const child of category.subCategories || []) {
-      visit(child, [...parentLabels, label])
+  function visit(nodes: UnifiedCategory[], parentLabels: string[]) {
+    for (const category of nodes) {
+      if (matches.length === 4) return
+      const label = category.label || ''
+      const path = [...parentLabels, label]
+      if (normalizeSearchText(path.join(' ')).includes(normalizedSearch)) {
+        matches.push({ label, slug: category.slug, path: parentLabels.join(' / ') })
+      }
+      if (category.subCategories) visit(category.subCategories, path)
     }
   }
 
-  for (const category of categories) {
-    visit(category, [])
-  }
-
+  visit(categories, [])
   return matches
 }
 
@@ -464,22 +459,9 @@ function normalizeSearchText(value: string): string {
 }
 
 function formatPrice(price: number) {
-  return new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' }).format(price)
+  return priceFormatter.value.format(price)
 }
 
-// Close dropdown when clicking outside
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  cancelPendingSuggestions()
-})
-
-function handleClickOutside(e: MouseEvent) {
-  if (containerRef.value && !containerRef.value.contains(e.target as Node)) {
-    showDropdown.value = false
-  }
-}
+const priceFormatter = computed(() => new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: 'EUR' }))
+onUnmounted(cancelPendingSuggestions)
 </script>

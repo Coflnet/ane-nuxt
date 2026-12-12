@@ -803,6 +803,7 @@
   "appHeaderSearch": "Suchen",
   "findBestDeals": "Die besten Secondhand-Deals finden",
   "homeSubtitle": "Preise auf mehreren Marktplätzen vergleichen. Geld und die Umwelt schonen.",
+  "searchAllProductsFor": "Alle Produkte nach „{query}“ durchsuchen",
   "searchProductsPlaceholder": "Produkte suchen (z.B. iPhone 15, MacBook)...",
   "category": "Kategorie",
   "loadMore": "Mehr laden",
