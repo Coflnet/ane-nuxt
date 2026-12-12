@@ -47,15 +47,7 @@ const openRefered = ref(false)
 
 const loading = ref(true)
 
-const stats = ref({
-  activeFilters: 0,
-  newFilters: 3,
-  matchedAuctions: 0,
-  newMatches: 14,
-  notificationsSent: 65,
-  notificationperHour: 0,
-  notificationChannels: 3,
-})
+const stats = ref({ matchedAuctions: 0, notificationperHour: 0 })
 
 const filterStore = useFilterStore()
 const listingStore = useListingStore()
@@ -66,13 +58,11 @@ const filterCount = computed(() => {
 
 const topFilters = ref<{ [id: string]: TopFilter }>({})
 
-async function loadStats() {
-  const response = filterStore.getUserFilters
-  stats.value.activeFilters = response.length
+function loadStats() {
   getAverageMatchesPerHour(listingStore.recentMatches)
 
   let matches = 0
-  filterStore.getUserFilters.map((i) => {
+  for (const i of filterStore.getUserFilters) {
     matches += i.matchCount ?? 0
     if (!Object.hasOwn(topFilters.value, i.id ?? '')) {
       topFilters.value[String(i.id) as string] = {
@@ -82,7 +72,7 @@ async function loadStats() {
         keywords: [],
       }
     }
-  })
+  }
 
   stats.value.matchedAuctions = matches
 }
@@ -111,7 +101,6 @@ onMounted(async () => {
 
   await Promise.allSettled([filterStore.loadFilters(), listingStore.loadMatches()])
   loadStats()
-  filterStore.loadFilters()
   loading.value = false
   if (!useUserStore().isWebView) {
     useUserStore().isWebView = useIsWebView().value
