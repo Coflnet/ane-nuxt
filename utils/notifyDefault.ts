@@ -47,6 +47,6 @@ export function pickDefaultNotification(input: NotifyDefaultInput): NotifyDefaul
 
 export function notificationTargetError(type: string, value: string) {
   // Existing e-mail targets can include the digest interval in minutes.
-  if (type === 'Email' && !/^[^\s@;]+@[^\s@;]+\.[^\s@;]+(?:;\d+)?$/.test(value.trim())) return 'invalidEmail'
+  if (type === 'Email' && !/^[^\s@;]+@[^\s@;.]+(?:\.[^\s@;.]+)+(?:;\d+)?$/.test(value.trim())) return 'invalidEmail'
   if (type === 'DiscordWebhook' && !/^https:\/\/(?:discord\.com|discordapp\.com)\/api\/webhooks\/\d{17,20}\/[\w-]+$/.test(value.trim())) return 'invalidDiscordWebhook'
 }

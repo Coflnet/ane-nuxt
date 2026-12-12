@@ -36,6 +36,8 @@ test('notification validation follows the selected channel and permits existing 
   assert.equal(notificationTargetError('Email', 'user@example.com;30'), undefined)
   assert.equal(notificationTargetError('DiscordWebhook', webhook), undefined)
   assert.equal(notificationTargetError('Email', webhook), 'invalidEmail')
+  assert.equal(notificationTargetError('Email', 'user@sub.example.com'), undefined)
+  assert.equal(notificationTargetError('Email', 'user@example..com'), 'invalidEmail')
   assert.equal(notificationTargetError('Email', ''), 'invalidEmail')
   assert.equal(notificationTargetError('DiscordWebhook', 'user@example.com'), 'invalidDiscordWebhook')
   assert.equal(notificationTargetError('Unknown', ''), undefined)
