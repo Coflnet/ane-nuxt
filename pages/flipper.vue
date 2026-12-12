@@ -413,16 +413,25 @@
           @submit.prevent="saveFlipFilter"
           @keydown.esc="!savingFlip && (showSaveFilterDialog = false)"
         >
-          <h3 id="save-flip-title" class="text-lg font-bold text-white mb-4">
+          <h3
+            id="save-flip-title"
+            class="text-lg font-bold text-white mb-4"
+          >
             {{ $t('saveFlipFilter') }}
           </h3>
-          <fieldset :disabled="savingFlip" class="space-y-3">
+          <fieldset
+            :disabled="savingFlip"
+            class="space-y-3"
+          >
             <div>
-              <label for="flip-name" class="text-xs text-gray-400">{{ $t('filterName') }}</label>
+              <label
+                for="flip-name"
+                class="text-xs text-gray-400"
+              >{{ $t('filterName') }}</label>
               <input
                 id="flip-name"
-                autofocus
                 v-model="filterName"
+                autofocus
                 type="text"
                 required
                 :placeholder="$t('nameEg')"
@@ -430,7 +439,10 @@
               >
             </div>
             <div>
-              <label for="flip-channel" class="text-xs text-gray-400">{{ $t('notificationsChannels') }}</label>
+              <label
+                for="flip-channel"
+                class="text-xs text-gray-400"
+              >{{ $t('notificationsChannels') }}</label>
               <select
                 id="flip-channel"
                 v-model="filterNotifyType"
@@ -451,7 +463,10 @@
               </select>
             </div>
             <div v-if="filterNotifyType === 'discord'">
-              <label for="flip-discord" class="text-xs text-gray-400">{{ $t('discordWebHookUrl') }}</label>
+              <label
+                for="flip-discord"
+                class="text-xs text-gray-400"
+              >{{ $t('discordWebHookUrl') }}</label>
               <input
                 id="flip-discord"
                 v-model="filterTargets.discord"
@@ -461,7 +476,10 @@
               >
             </div>
             <div v-if="filterNotifyType === 'email'">
-              <label for="flip-email" class="text-xs text-gray-400">{{ $t('email') }}</label>
+              <label
+                for="flip-email"
+                class="text-xs text-gray-400"
+              >{{ $t('email') }}</label>
               <input
                 id="flip-email"
                 v-model="filterTargets.email"
