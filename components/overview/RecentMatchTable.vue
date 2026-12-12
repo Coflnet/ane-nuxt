@@ -1,11 +1,22 @@
 <template>
   <UiDefaultContainer class="mb-6 p-6">
-    <UiHeaderLabel
-      :label="props.title"
-      class="mb-4"
-    />
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+      <UiHeaderLabel :label="props.title" />
+      <NuxtLink
+        :to="localePath('/auctions')"
+        class="text-sm text-indigo-300 underline"
+      >
+        {{ $t('viewMatches') }}
+      </NuxtLink>
+    </div>
+    <p
+      v-if="loading && !matches.length"
+      role="status"
+    >
+      {{ $t('loading') }}
+    </p>
     <table
-      v-if="matches.length > 0 || loading"
+      v-else-if="matches.length"
       class="w-full"
     >
       <OverviewTableHeader :headers="tableHeader" />
@@ -104,6 +115,7 @@ import { useListingOpener } from '~/composable/useListingOpener'
 
 const { width } = useWindowSize()
 const { locale } = useI18n()
+const localePath = useLocalePath()
 
 const props = defineProps({
   overview: { type: Boolean },

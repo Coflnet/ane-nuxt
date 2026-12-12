@@ -63,3 +63,26 @@ test('a short first page stops scrolling and a repeated full page never loops', 
     assert.equal(state.loadedAuctions.value.length, size)
   }
 })
+
+test('the dashboard retries only the request that failed', async () => {
+  const source = await readFile(new URL('../pages/overview.vue', import.meta.url), 'utf8')
+  const load = source.match(/async function loadDashboard\(\) \{[\s\S]*?\n\}/)[0]
+  for (const failed of ['filters', 'matches']) {
+    const calls = []
+    const globals = {
+      user: { checkAuth: async () => {} }, auth: {}, loading: ref(true),
+      filtersFailed: ref(false), matchesFailed: ref(false), loadStats: () => {},
+      filterStore: { loadFilters: async () => calls.push('filters') > 2 || failed !== 'filters' },
+      listingStore: { loadMatches: async () => {
+        if (calls.push('matches') <= 2 && failed === 'matches') throw new Error('offline')
+      } },
+    }
+    const run = new Function(...Object.keys(globals), `${stripTypeScriptTypes(load)}; return loadDashboard`)(...Object.values(globals))
+    await run()
+    assert.equal(globals[failed + 'Failed'].value, true)
+    await run()
+    assert.deepEqual(calls, ['filters', 'matches', failed])
+    assert.equal(globals[failed + 'Failed'].value, false)
+    assert.equal(globals.loading.value, false)
+  }
+})
