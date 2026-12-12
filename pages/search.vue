@@ -1075,7 +1075,7 @@
 
             <!-- Load More / Pagination -->
             <div
-              v-if="canLoadMore && (searchError || allProducts.length >= AUTO_LOAD_MAX)"
+              v-if="canLoadMore"
               class="flex flex-col items-center gap-3 mt-8"
             >
               <p
@@ -1101,13 +1101,9 @@
             <div
               v-if="canLoadMore && !searchError && allProducts.length < AUTO_LOAD_MAX"
               ref="scrollSentinel"
-              class="flex justify-center mt-8 py-4"
-            >
-              <div
-                v-if="loadingMore"
-                class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"
-              />
-            </div>
+              class="h-px"
+              aria-hidden="true"
+            />
           </div>
 
           <!-- Empty state -->

@@ -530,22 +530,23 @@ test('new filter search clears an old pagination error while a superseded append
   finally { page.stop() }
 })
 
-test('actual pagination control exposes a readable retry below the auto-load threshold and disables it during retry', async () => {
+test('actual pagination control offers manual loading below the auto-load threshold and a readable retry on failure', async () => {
   const Vue = await import('vue')
   const { renderToString } = await import('vue/server-renderer')
   const template = source.slice(source.indexOf('<!-- Load More / Pagination -->'), source.indexOf('<!-- Infinite scroll sentinel'))
   for (const language of ['en', 'de']) {
     const messages = JSON.parse(await readFile(new URL(`../locales/${language}.json`, import.meta.url), 'utf8'))
-    for (const [searchError, loadingMore] of [[false, false], [true, false], [true, true]]) {
+    for (const [searchError, loadingMore] of [[false, false], [false, true], [true, false], [true, true]]) {
       const app = Vue.createSSRApp({ render: Vue.compile(template), setup: () => ({ canLoadMore: true, searchError, loadingMore,
-        loading: false, allProducts: Array.from({ length: 20 }), AUTO_LOAD_MAX: 100, formattedTotalResults: '40', loadMore() {} }) })
-      app.config.globalProperties.$t = key => messages[key] || key
+        loading: false, allProducts: Array.from({ length: 20 }), formattedTotalResults: '40', loadMore() {} }) })
+      app.config.globalProperties.$t = (key, fallback) => messages[key] || fallback || key
       const html = await renderToString(app)
-      assert.equal(html.includes('data-testid="search-load-more"'), searchError)
+      assert(html.includes('data-testid="search-load-more"'), 'Manual paging remains available if the sentinel stops firing')
+      assert.equal(/<button[^>]*\sdisabled(?:[\s=>])/.test(html), loadingMore)
+      if (!searchError && !loadingMore) assert(html.includes('(20 / 40)'))
       if (searchError) {
         assert(html.includes('role="alert"'))
         assert(html.includes(messages.loadMoreFailed))
-        assert.equal(/<button[^>]*\sdisabled(?:[\s=>])/.test(html), loadingMore)
         if (!loadingMore) assert(html.includes(messages.retry))
       }
     }
