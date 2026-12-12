@@ -1510,6 +1510,7 @@ let priceBoundsRequest: AbortController | undefined
 let priceBoundsDisposed = false
 onScopeDispose(() => {
   priceBoundsDisposed = true
+  resultsRequest.abort()
   priceBoundsRequest?.abort()
 })
 
@@ -1612,9 +1613,7 @@ function syncPrevQuery() {
     .join('&')
 }
 
-// Share the existing supersession sequence with the initial client response/error watchers.
 const PAGE_SIZE = 20
-let searchSeq = 0
 let retrySubmissionId: string | undefined
 
 // "Special" search controls only appear when they are relevant to this search.
@@ -1643,6 +1642,20 @@ const notifyFilterLink = computed(() => {
 // a skeleton is sent and the client re-fetches after hydration. ZIP-based
 // searches need client geolocation, so they always fall back to the client.
 let initialSubmissionId = import.meta.server ? undefined : takeSearchSubmission(route.fullPath)
+const initialRequest = new AbortController()
+let resultsRequest = initialRequest
+
+function fetchResults(signal: AbortSignal, offset: number, submissionId?: string) {
+  const query: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(offset), includePriceBounds: false }
+  if (submissionId) query.submissionId = submissionId
+  return searchProducts({
+    query,
+    retry: 0,
+    // Attach the signal after the generated client has deep-cloned its options.
+    onRequest: ({ options }) => { options.signal = signal },
+  })
+}
+
 const { data: initialSearch, loading: initialLoading, error: initialError } = useRaceableAsyncData(
   `search-${route.fullPath}${initialSubmissionId ? `-${initialSubmissionId}` : ''}`,
   () => {
@@ -1661,17 +1674,13 @@ const { data: initialSearch, loading: initialLoading, error: initialError } = us
     const submissionId = initialSubmissionId
     initialSubmissionId = undefined
     retrySubmissionId = submissionId
-    const request = labelsReady.then(() => {
-      const query: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(0), includePriceBounds: false }
-      if (submissionId) query.submissionId = submissionId
-      return searchProducts({ query })
-    })
+    const request = labelsReady.then(() => initialRequest.signal.aborted ? null : fetchResults(initialRequest.signal, 0, submissionId))
     if (import.meta.server) {
       // Watchers do not run during SSR, so apply the result right here; otherwise
       // the server renders the category browser and the client swaps in results
       // after hydration (flash + hydration mismatch).
       return request.then((resp) => {
-        applySearchResponse(resp, false)
+        if (resp) applySearchResponse(resp, false)
         hasSearched.value = true
         return resp
       }, (err) => {
@@ -1690,7 +1699,7 @@ const loading = computed(() => (initialLoading.value && !hasSearched.value && !i
 // Apply the SSR result on both server render and client hydration, and prime
 // the change-detection state so the route watcher doesn't re-fetch on load.
 watch(initialSearch, (resp) => {
-  if (resp && searchSeq === 0) {
+  if (resp && !initialRequest.signal.aborted) {
     applySearchResponse(resp, false)
     hasSearched.value = true
     syncPrevQuery()
@@ -1703,7 +1712,7 @@ watch(initialSearch, (resp) => {
 
 // A failing first page must show the error state, not the category browser.
 watch(initialError, (err) => {
-  if (err && searchSeq === 0 && routeHasSearchQuery(route.query)) {
+  if (err && !initialRequest.signal.aborted && routeHasSearchQuery(route.query)) {
     resetPriceBounds()
     searchError.value = true
     hasSearched.value = true
@@ -2510,17 +2519,13 @@ async function loadAttributeValues(key: string, value: string): Promise<FilterBu
   return response?.attributeBuckets?.[key] ?? []
 }
 
-// Client-only: SSR'd first page is handled by the raceable composable below.
-// Every new search supersedes the previous one: a late response of an older
-// request is ignored, so fast filter clicks never show stale results.
-// (The generated client deep-clones its options, so an AbortSignal cannot be passed.)
-
 async function performSearch(append = false, submissionId?: string) {
   if (import.meta.server) return
+  if (append && (loadingMore.value || manualLoading.value)) return
+  resultsRequest.abort()
   if (!append) retrySubmissionId = submissionId
   if (invalidMeasurementRange.value) {
     resetPriceBounds()
-    searchSeq++
     allProducts.value = []
     totalResults.value = 0
     hasSearched.value = true
@@ -2528,9 +2533,9 @@ async function performSearch(append = false, submissionId?: string) {
     loadingMore.value = false
     return
   }
-  if (append && (loadingMore.value || manualLoading.value)) return
 
-  const seq = ++searchSeq
+  const request = new AbortController()
+  resultsRequest = request
 
   if (!append) {
     resetPriceBounds()
@@ -2545,19 +2550,16 @@ async function performSearch(append = false, submissionId?: string) {
   try {
     if (!append && selectedCategory.value && !germanLabelBySlug.value[toApiSlug(selectedCategory.value)]) {
       await Promise.all([fetchTopLevelCategories(), ensureGermanLabels()])
-      if (seq !== searchSeq) return
+      if (request.signal.aborted) return
     }
-    const offset = append ? allProducts.value.length : 0
-    const params: Record<string, string | number | string[] | boolean> = { ...buildSearchParams(offset), includePriceBounds: false }
-    if (!append && submissionId) params.submissionId = submissionId
-    const response = await searchProducts({ query: params })
-    if (seq !== searchSeq) return
+    const response = await fetchResults(request.signal, append ? allProducts.value.length : 0, append ? undefined : submissionId)
+    if (request.signal.aborted) return
     searchError.value = false
     applySearchResponse(response, append)
     if (!append) void loadPriceBounds()
   }
   catch (e) {
-    if (seq !== searchSeq) return
+    if (request.signal.aborted) return
     console.warn('Search failed', e)
     searchError.value = true
     if (!append) {
@@ -2566,7 +2568,7 @@ async function performSearch(append = false, submissionId?: string) {
     }
   }
   finally {
-    if (seq === searchSeq) {
+    if (!request.signal.aborted) {
       manualLoading.value = false
       loadingMore.value = false
     }
@@ -2980,7 +2982,8 @@ watch(() => route.query, () => {
   else {
     retrySubmissionId = undefined
     resetPriceBounds()
-    searchSeq++
+    resultsRequest.abort()
+    loadingMore.value = false
     manualLoading.value = false
     searchError.value = false
     interpretation.value = null

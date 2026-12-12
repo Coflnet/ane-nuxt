@@ -68,7 +68,11 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
     allProducts: ref([]), totalResults: ref(0),
     nativeScopedPrice,
     selectedPriceCurrency: computed(() => route.query.priceCurrency),
-    searchProducts: ({ query }) => new Promise((resolve, reject) => requests.push({ query, resolve, reject })),
+    searchProducts: ({ query, onRequest, retry }) => new Promise((resolve, reject) => {
+      const options = {}
+      onRequest?.({ options })
+      requests.push({ query, retry, signal: options.signal, resolve, reject })
+    }),
     useRaceableAsyncData(key, fetcher) {
       Promise.resolve().then(fetcher).then((value) => {
         initialData.value = value
@@ -91,11 +95,11 @@ async function lifecycle(query = { priceCurrency: 'SEK', platforms: 'Blocket' },
   const initialStart = source.indexOf('let initialSubmissionId =')
   const initialEnd = source.indexOf('// Compute available category buckets', initialStart)
   const block = source.slice(initialStart, initialEnd)
-  const seq = source.match(/let searchSeq = 0\nlet retrySubmissionId[^\n]*/)[0]
+  const retry = source.match(/let retrySubmissionId[^\n]*/)[0]
   const measurementValidation = source.match(/const invalidMeasurementRange = computed\([^\n]+/)[0]
   const boundsState = source.match(/\/\/ Independent price bounds state[\s\S]*?\/\/ Battery range filter state/)?.[0].replace('// Battery range filter state', '') || ''
   const boundsFunctions = ['resetPriceBounds', 'loadPriceBounds'].map(name => source.match(new RegExp(`(?:async )?function ${name}\\([\\s\\S]*?\\n}`))?.[0] || `function ${name}() {}`).join('\n')
-  const code = `${boundsState}; ${boundsFunctions}; ${seq}; ${measurementValidation}; ${block}; ${functionSource('performSearch')}; ${functionSource('applySearchResponse')}; return { performSearch, loading, loadPriceBounds, retry: () => performSearch(false, retrySubmissionId) }`
+  const code = `${boundsState}; ${boundsFunctions}; ${retry}; ${measurementValidation}; ${block}; ${functionSource('performSearch')}; ${functionSource('applySearchResponse')}; return { performSearch, loading, loadPriceBounds, retry: () => performSearch(false, retrySubmissionId) }`
   const effects = effectScope()
   const actions = effects.run(() => new Function('state', `with (state) { ${stripTypeScriptTypes(`function setup() { ${code} }`).replaceAll('import.meta.server', 'false').replaceAll('import.meta.client', 'true')}; return setup(); }`)(state))
   await nextTick()
@@ -126,6 +130,8 @@ test('a late initial client response cannot overwrite a newer native-currency fi
     assert.equal(page.requests.length, 1)
     page.route.query = { priceCurrency: 'GBP', platforms: 'Gumtree' }
     const latest = page.performSearch()
+    assert.equal(page.requests[0].signal.aborted, true)
+    assert.equal(page.requests[1].retry, 0)
     page.requests[1].resolve({ priceCurrency: 'GBP', products: [{ id: 'current-GBP' }], platformBuckets: [{ value: 'Gumtree', count: 2 }] })
     await latest
     await nextTick()
@@ -137,6 +143,17 @@ test('a late initial client response cannot overwrite a newer native-currency fi
     assert.equal(loadingAfterLatest, false, 'completed current search must not wait for superseded initial request')
   }
   finally { page.stop() }
+})
+
+test('leaving search cancels a pending filter request without showing an error', async () => {
+  const page = await lifecycle()
+  await mainResults(page)
+  const pending = page.performSearch()
+  page.stop()
+  assert.equal(page.requests[1].signal.aborted, true)
+  page.requests[1].reject(new Error('aborted'))
+  await pending
+  assert.equal(page.searchError.value, false)
 })
 
 test('a late initial failure cannot replace successful current results with an error', async () => {
@@ -487,6 +504,8 @@ test('new filter search clears an old pagination error while a superseded append
     page.route.query = { priceCurrency: 'GBP', platforms: 'Gumtree', country: 'GB', attributes: ['brand:Canon'] }
     const latest = page.performSearch()
     assert.equal(page.searchError.value, false)
+    assert.equal(page.requests[1].signal.aborted, true)
+    assert.equal(page.requests[2].signal.aborted, false)
     page.requests[2].resolve({ priceCurrency: 'GBP', products: [{ id: 'current' }], total: 1 })
     await latest
     page.requests[1].reject(new Error('superseded append'))

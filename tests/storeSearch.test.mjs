@@ -65,7 +65,7 @@ async function searchPage(query, { ssr = false, respond = () => ({ products: [],
     const priceRangeMin = ref(0), priceRangeMax = ref(0), priceFilterMin = ref(0), priceFilterMax = ref(0);
     const batteryRangeMin = ref(0), batteryRangeMax = ref(100), batteryFilterMin = ref(0), batteryFilterMax = ref(100);
     const PAGE_SIZE = 20, urlToNumeric = ref({ tools: '123' }), germanLabelBySlug = ref({ '123': 'Werkzeug' });
-    let searchSeq = 0, retrySubmissionId;
+    let retrySubmissionId;
     const takeSearchSubmission = () => undefined;
     const toApiSlug = value => urlToNumeric.value[value] || value;
     ${selected}

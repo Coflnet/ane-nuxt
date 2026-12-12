@@ -34,7 +34,7 @@ function searchState(query) {
     source.match(/const includePartOffers = computed[^\n]*/)[0],
     source.match(/const includeIndividualOffers = computed[^\n]*/)[0],
     ...['routeHasSearchQuery', 'syncPrevQuery', 'buildSearchParams', 'queryWithoutKeys', 'includeIndividualOffersInSearch', 'toggleIndividualOffers', 'toggleFilter', 'clearAllFilters', 'onSearch', 'onSearchCategorySelect'].map(functionSource),
-    'let searchSeq = 0, retrySubmissionId; function performSearch() { requests.push(buildSearchParams()) }; syncPrevQuery()',
+    'let retrySubmissionId, resultsRequest = new AbortController(); function performSearch() { requests.push(buildSearchParams()) }; syncPrevQuery()',
     source.match(/\/\/ Watch route query changes and trigger search\n(watch\([\s\S]*?\n\}\))/)[1],
     'return { includePartOffers, includeIndividualOffers, includeIndividualOffersInSearch, toggleIndividualOffers, toggleFilter, clearAllFilters, onSearch, onSearchCategorySelect, buildSearchParams }',
   ].join('\n')

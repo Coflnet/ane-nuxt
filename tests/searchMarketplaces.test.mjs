@@ -15,8 +15,8 @@ import { buildSpecApiFilters, hasInvalidMeasurementRange, SPEC_RANGE_PARAMS, SPE
 async function searchPage(query, respond = () => ({})) {
   const { descriptor } = parse(await readFile(new URL('../pages/search.vue', import.meta.url), 'utf8'))
   const ast = compileScript(descriptor, { id: 'search-marketplaces' }).scriptSetupAst
-  const declarations = new Set(['selectedStore', 'storeBuckets', 'searchQuery', 'includePartOffers', 'includeIndividualOffers', 'selectedCategory', 'selectedCondition', 'selectedPlatforms', 'selectedPriceCurrency', 'selectedMinPrice', 'selectedMaxPrice', 'selectedSort', 'selectedMaxDistance', 'activeAttributeFilters', 'hasActiveFilters', 'selectedCountryCode', 'prevQuery', 'platformBuckets', 'availablePlatforms', 'attributeBuckets', 'availableAttributeBuckets', 'currencyBuckets', 'invalidMeasurementRange'])
-  const functions = new Set(['routeHasSearchQuery', 'syncPrevQuery', 'onCountrySelect', 'clearAllFilters', 'buildSearchParams', 'togglePlatform', 'queryWithoutKeys', 'buildProductLink', 'loadAttributeValues', 'loadMore', 'performSearch', 'pinPriceCurrency', 'onPriceCurrencySelect', 'applyPriceFilter', 'clearPriceFilter', 'applySearchResponse', 'toggleAttributeFilter', 'removeAttributeFilter'])
+  const declarations = new Set(['initialRequest', 'resultsRequest', 'selectedStore', 'storeBuckets', 'searchQuery', 'includePartOffers', 'includeIndividualOffers', 'selectedCategory', 'selectedCondition', 'selectedPlatforms', 'selectedPriceCurrency', 'selectedMinPrice', 'selectedMaxPrice', 'selectedSort', 'selectedMaxDistance', 'activeAttributeFilters', 'hasActiveFilters', 'selectedCountryCode', 'prevQuery', 'platformBuckets', 'availablePlatforms', 'attributeBuckets', 'availableAttributeBuckets', 'currencyBuckets', 'invalidMeasurementRange'])
+  const functions = new Set(['fetchResults', 'routeHasSearchQuery', 'syncPrevQuery', 'onCountrySelect', 'clearAllFilters', 'buildSearchParams', 'togglePlatform', 'queryWithoutKeys', 'buildProductLink', 'loadAttributeValues', 'loadMore', 'performSearch', 'pinPriceCurrency', 'onPriceCurrencySelect', 'applyPriceFilter', 'clearPriceFilter', 'applySearchResponse', 'toggleAttributeFilter', 'removeAttributeFilter'])
   const source = descriptor.scriptSetup.content
   const code = ast.filter(node =>
     (node.type === 'VariableDeclaration' && node.declarations.some(d => declarations.has(d.id.name)))
@@ -41,7 +41,7 @@ async function searchPage(query, respond = () => ({})) {
     const PAGE_SIZE = 20, urlToNumeric = ref({}), germanLabelBySlug = ref({ [route.query.category]: route.query.category });
     const toApiSlug = value => value;
     const resolveSearchCategoryParam = value => value;
-    let searchSeq = 0, retrySubmissionId;
+    let retrySubmissionId;
     const takeSearchSubmission = () => undefined;
     const resetPriceBounds = () => {}, loadPriceBounds = () => {};
     const loadingMore = ref(false); const manualLoading = ref(false), searchError = ref(false), interpretation = ref(null);
