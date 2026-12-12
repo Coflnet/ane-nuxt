@@ -982,6 +982,8 @@
     "unknown": "Unknown"
   },
   "product": {
+    "loadError": "Could not load this product",
+    "notFound": "Product not found",
     "similarStyles": "Similar styles",
     "similarStyleHint": "Visually similar; check the model and variant.",
     "similarStylesFailed": "Could not load similar styles. Your filters are kept.",

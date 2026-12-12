@@ -3,6 +3,8 @@
     <div
       v-if="loading"
       class="flex items-center justify-center min-h-[50vh]"
+      role="status"
+      :aria-label="$t('loading')"
     >
       <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500" />
     </div>
@@ -967,15 +969,28 @@
       v-else
       class="text-center py-20"
     >
-      <h2 class="text-2xl text-slate-400">
-        Product not found
-      </h2>
-      <NuxtLink
-        :to="localePath('/')"
-        class="text-blue-500 hover:underline mt-4 inline-block"
+      <h2
+        class="text-2xl text-slate-400"
+        :role="productLoadFailed ? 'alert' : undefined"
       >
-        Back to Home
-      </NuxtLink>
+        {{ $t(productLoadFailed ? 'product.loadError' : 'product.notFound') }}
+      </h2>
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-4">
+        <button
+          v-if="productLoadFailed"
+          type="button"
+          class="rounded-lg bg-blue-700 px-4 py-2 text-white hover:bg-blue-600"
+          @click="refreshProduct()"
+        >
+          {{ $t('retry') }}
+        </button>
+        <NuxtLink
+          :to="localePath('/')"
+          class="text-blue-500 hover:underline"
+        >
+          {{ $t('nav.home') }}
+        </NuxtLink>
+      </div>
     </div>
   </div>
 </template>
@@ -1067,7 +1082,7 @@ function buildAlternativesUrl(id: string): string {
 // related) so a product without offers still has links to alternatives in the SSR
 // HTML — a product page must never be a dead end. Fetched only when the product's
 // `hasActiveOffers` flag already says there are none; see shouldLoadAlternatives.
-const { data: coreData, loading } = useRaceableAsyncData(
+const { data: coreData, loading, error: productError, refresh: refreshProduct } = useRaceableAsyncData(
   `product-${productId}`,
   async () => {
     const productRes = await getProduct({ path: { id: productId } })
@@ -1083,6 +1098,7 @@ const { data: coreData, loading } = useRaceableAsyncData(
 )
 
 const product = computed<ProductWithOffers | null>(() => coreData.value?.product ?? null)
+const productLoadFailed = computed(() => !!productError.value && productError.value.statusCode !== 404)
 watch(() => product.value?.id, (id) => {
   if (import.meta.client && id && id !== productId) {
     void router.replace(localePath({ path: `/product/${encodeURIComponent(id)}`, query: route.query, hash: route.hash }))
@@ -1742,11 +1758,15 @@ async function submitProductReport() {
   }
 }
 
-// Listings + related products are interactive, non-SEO data — load on the
-// client so the server only waits on the SEO-critical product/price data.
-onMounted(async () => {
+onMounted(() => {
   checkMainImageLoaded()
   loadSimilarStyles()
+  if (product.value) void loadSecondaryProductData()
+  else watch(product, loadSecondaryProductData, { once: true })
+})
+
+// Listings and related products load on the client once the product is known.
+async function loadSecondaryProductData() {
   fetchProductRelations(API_BASE, productId, url => $fetch(url)).then((result) => {
     relations.value = result
   })
@@ -1767,7 +1787,7 @@ onMounted(async () => {
     clientAlternatives.value = await $fetch<ProductAlternative[]>(buildAlternativesUrl(productId)).catch(() => [])
   }
   alternativesChecked.value = true
-})
+}
 
 const productDescription = computed(() => {
   if (!product.value) return ''
