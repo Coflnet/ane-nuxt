@@ -52,19 +52,20 @@ const slot = (tag, props = () => ({})) => ({
 })
 
 /** Mounts /filters with the stored filters `listeners`, as AneApi returns them */
-async function openFiltersPage(listeners) {
-  const reactivated = []
+async function openFiltersPage(listeners, tokens = []) {
+  const saved = []
   const filterStore = {
     getUserFilters: listeners,
     getSimplifiedFilters: Object.fromEntries(listeners.map(l => [l.id, [l.name, l.id]])),
     loadFilters: () => {},
-    reactivateFilter: async id => reactivated.push(id),
+    reactivateFilter: async (id, target) => saved.push({ id, target }),
   }
   const globals = {
     ...Object.fromEntries(Object.entries(vue).filter(([name]) => /^[\w$]+$/.test(name))),
     useI18n: () => ({ t: key => key }),
     useLocalePath: () => to => to,
     useFilterStore: () => filterStore,
+    usePushNotifications: () => async () => tokens.shift(),
     useUserStore: () => ({ checkAuth: async () => {} }),
     useFirebaseAuth: () => ({}),
     useSeoMeta: () => {},
@@ -78,20 +79,20 @@ async function openFiltersPage(listeners) {
   const app = vue.createRenderer(nodeOps).createApp(await loadComponent(path.join(root, 'pages/filters/index.vue'), modules, globals))
   app.config.globalProperties.$t = key => key
   app.component('FiltersFilterViewFilterItem', item)
-  for (const name of ['UiHeaderLabel', 'UiFooterLabel', 'UiCreateFilterButton', 'UiDefaultContainer', 'UiGrid', 'Icon', 'FiltersFilterViewItemHeader', 'FiltersFilterViewItemSettings'])
+  for (const name of ['NuxtLink', 'FiltersSuggestFilterDialog', 'UiHeaderLabel', 'UiFooterLabel', 'UiCreateFilterButton', 'UiDefaultContainer', 'UiGrid', 'Icon', 'FiltersFilterViewItemHeader', 'FiltersFilterViewItemSettings'])
     app.component(name, slot('div'))
   app.component('UiButton', slot('button', (p, emit) => ({ onClick: () => emit('onClick'), disabled: p.proccessing })))
 
   const container = { tag: 'root', props: {}, children: [] }
   app.mount(container)
   await settle()
-  return { container, reactivated }
+  return { container, saved }
 }
 
 // The page hard-coded every filter as active, a filter AneNotifier paused after 30 days without
 // website activity looked like it still notified and could not be switched back on.
 test('a filter paused for inactivity is marked paused and reactivates on click', async () => {
-  const { container, reactivated } = await openFiltersPage([
+  const { container, saved } = await openFiltersPage([
     { id: 7, name: 'Switch', state: 'DisabledInactive' },
     { id: 8, name: 'Lego', state: 'None' },
   ])
@@ -102,7 +103,7 @@ test('a filter paused for inactivity is marked paused and reactivates on click',
 
   buttons[0].props.onClick()
   await settle()
-  assert.deepEqual(reactivated, [7])
+  assert.deepEqual(saved, [{ id: 7, target: undefined }])
 })
 
 test('an error-disabled filter is marked as failing, without the inactivity notice', async () => {
@@ -111,4 +112,25 @@ test('an error-disabled filter is marked as failing, without the inactivity noti
   assert.match(textOf(container), /filterDisabledError/)
   assert.doesNotMatch(textOf(container), /filterPausedInactive/)
   assert.equal(findAll(container, 'button').length, 0)
+})
+
+test('only missing push destinations prompt for setup and a failed setup can be retried', async () => {
+  const { container, saved } = await openFiltersPage([
+    { id: 1, targetType: 'FireBase', target: '-', state: 'None' },
+    { id: 2, targetType: 'FireBase', target: '', state: 'DisabledInactive' },
+    { id: 3, targetType: 'FireBase', target: 'other-device', state: 'None' },
+    { id: 4, targetType: 'Unknown', target: '', state: 'None' },
+    { id: 5, targetType: 'FireBase', target: '', state: 'DisabledError' },
+  ], ['', 'current', 'current'])
+  assert.equal(textOf(container).match(/pushDeviceMissing/g)?.length, 2)
+  const buttons = findAll(container, 'button')
+  assert.equal(buttons.length, 2)
+  buttons[0].props.onClick()
+  await settle()
+  assert.deepEqual(saved, [])
+  buttons[0].props.onClick()
+  await settle()
+  buttons[1].props.onClick()
+  await settle()
+  assert.deepEqual(saved, [{ id: 1, target: 'current' }, { id: 2, target: 'current' }])
 })

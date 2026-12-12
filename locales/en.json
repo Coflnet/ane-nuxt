@@ -108,6 +108,8 @@
   "flipperTierPromoDetail": "Flipper tier members see flips faster and can set up notifications. Use code EARLY for 69% off!",
   "flipNotification": "Flip Notification",
   "filterPausedInactive": "Paused because you were inactive for 30 days",
+  "pushDeviceMissing": "This alert has no device for push notifications.",
+  "enablePushHere": "Enable push on this device",
   "reactivateFilter": "Reactivate",
   "filterDisabledError": "Disabled because notifications kept failing",
   "filterReactivated": "Filter reactivated",

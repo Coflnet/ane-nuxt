@@ -8,17 +8,24 @@
       {{ $t('flipNotification') }}
     </span>
     <div
-      v-if="filter.pausedForInactivity"
+      v-if="filter.pausedForInactivity || filter.needsPushSetup"
       class="flex flex-col gap-2 mb-3 p-2 rounded border border-amber-500/30 bg-amber-500/10"
     >
-      <span class="text-xs font-medium text-amber-400">{{ $t('filterPausedInactive') }}</span>
+      <div class="text-xs font-medium text-amber-300">
+        <p v-if="filter.pausedForInactivity">
+          {{ $t('filterPausedInactive') }}
+        </p>
+        <p v-if="filter.needsPushSetup">
+          {{ $t('pushDeviceMissing') }}
+        </p>
+      </div>
       <UiButton
         primary
         class="self-start text-sm"
         :proccessing="reactivating"
         @on-click="reactivate"
       >
-        {{ $t('reactivateFilter') }}
+        {{ $t(filter.pausedForInactivity ? 'reactivateFilter' : 'enablePushHere') }}
       </UiButton>
     </div>
     <span
@@ -50,13 +57,18 @@ const filterStore = useFilterStore()
 
 const props = defineProps<{ filter: FilterFace }>()
 
+const connectPushNotifications = usePushNotifications()
 const reactivating = ref(false)
 
 async function reactivate() {
+  if (reactivating.value) return
+  const filter = props.filter
   reactivating.value = true
   try {
-    await filterStore.reactivateFilter(props.filter.id)
-    push.success(t('filterReactivated'))
+    const token = filter.needsPushSetup ? await connectPushNotifications() : undefined
+    if (filter.needsPushSetup && !token) return
+    await filterStore.reactivateFilter(filter.id, token)
+    push.success(t(filter.pausedForInactivity ? 'filterReactivated' : 'alertSaved'))
   }
   catch {
     push.error(t('filterReactivateFailed'))

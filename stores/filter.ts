@@ -69,14 +69,14 @@ export const useFilterStore = defineStore('filter', () => {
     }
   }
 
-  /** Saves a filter paused for inactivity with the pause cleared, other state flags are kept */
-  async function reactivateFilter(id: number) {
+  /** Restore push on request and clear only the inactivity pause. */
+  async function reactivateFilter(id: number, pushToken?: string) {
     const filter = filters.value.find(f => f.id === id)
-    if (!filter)
-      return
+    if (!filter || (pushToken && filter.targetType !== 'FireBase'))
+      throw new Error('Filter no longer available for reactivation')
     // the generated state type predates the inactivity flag, the API accepts the flag names
     const state = withoutInactivityPause(filter.state) as ListingListener['state']
-    await saveFilter({ ...filter, state })
+    await saveFilter({ ...filter, state, target: pushToken ?? filter.target })
     await loadFilters()
   }
 

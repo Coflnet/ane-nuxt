@@ -32,8 +32,8 @@
         :grid-shink="true"
       >
         <div
-          v-for="(filter, index) in filters"
-          :key="index"
+          v-for="filter in filters"
+          :key="filter.id"
           class="border border-slate-700 rounded-lg overflow-hidden hover:shadow-md transition-shadow p-4"
         >
           <FiltersFilterViewFilterItem :filter="filter" />
@@ -92,13 +92,15 @@ const filters = computed(() => {
         return filtersHolder.IncludePlatforms = i.value ?? ''
     })
 
+    const state = parseSearchState(i.state)
     return {
       matchCount: i.matchCount ?? 0,
       id: i.id ?? 0,
       name: i.name ?? '',
       marketplace: filtersHolder.IncludePlatforms ?? '',
       keywords: filtersHolder.keywords,
-      active: parseSearchState(i.state).length === 0,
+      active: state.length === 0,
+      needsPushSetup: i.targetType === 'FireBase' && (!i.target?.trim() || i.target === '-') && state.every(flag => flag === 'DisabledInactive'),
       pausedForInactivity: isPausedForInactivity(i.state),
       disabledByError: isDisabledByError(i.state),
       priceRange: filtersHolder.priceRange,

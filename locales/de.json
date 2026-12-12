@@ -106,6 +106,8 @@
   "flipperTierPromoDetail": "Flipper-Mitglieder sehen Flips schneller und können Benachrichtigungen einrichten. Code EARLY für 69% Rabatt!",
   "flipNotification": "Flip-Benachrichtigung",
   "filterPausedInactive": "Pausiert, weil du 30 Tage inaktiv warst",
+  "pushDeviceMissing": "Für diesen Filter ist kein Gerät für Push-Nachrichten eingerichtet.",
+  "enablePushHere": "Push auf diesem Gerät aktivieren",
   "reactivateFilter": "Reaktivieren",
   "filterDisabledError": "Deaktiviert, weil Benachrichtigungen wiederholt fehlschlugen",
   "filterReactivated": "Filter reaktiviert",

@@ -24,6 +24,7 @@ export interface FilterFace {
   /** paused because the user had no website activity for 30 days */
   pausedForInactivity: boolean
   disabledByError: boolean
+  needsPushSetup: boolean
   matchCount: number
   isFlipNotification?: boolean
 }
