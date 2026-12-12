@@ -1,18 +1,22 @@
 <template>
   <div class="flex items-start justify-between mb-3">
     <a
+      class="min-w-0"
       :href="editHref"
     >
       <UiHeaderLabel :label="filter.name" />
       <UiFooterLabel
-        class="truncate w-48"
-        :label="filter.marketplace || 'Kleinanzeigen'"
+        class="break-words"
+        :label="filter.marketplace || $t('flipSources.clear')"
         :xs="true"
       />
     </a>
     <div class="flex flex-row gap-x-1">
       <div class="flex items-center space-x-1">
-        <UiTextButton @on-click="goToEdit">
+        <UiTextButton
+          :aria-label="$t('editFilter') + ' ' + filter.name"
+          @on-click="goToEdit"
+        >
           <UiIcon
             name="tabler:edit"
             :large="true"

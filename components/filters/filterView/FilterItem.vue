@@ -35,7 +35,7 @@
       {{ $t('filterDisabledError') }}
     </span>
     <a
-      aria-label="Edit Filter"
+      :aria-label="$t('editFilter') + ' ' + filter.name"
       :href="editHref"
     >
       <FiltersFilterViewItemSettings :filter="filter" />

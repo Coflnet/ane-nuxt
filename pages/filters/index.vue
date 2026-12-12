@@ -83,55 +83,48 @@
 <script setup lang="ts">
 import type { FilterFace } from '~/types/FilterType'
 import { isDisabledByError, isPausedForInactivity, parseSearchState } from '~/utils/filterState'
+import { parseFilters } from '~/utils/filterWire'
+import { nearPart, priceAnswer } from '~/utils/filterSummary'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const filterStore = useFilterStore()
 
-const filters = computed(() => {
-  const response = filterStore.getUserFilters
-  const res: FilterFace[] = response.map((i) => {
-    const filtersHolder = {
-      radius: '',
-      keywords: [] as string[],
-      priceRange: '',
-      IncludePlatforms: '',
-    }
+function flipCategory(value: string) {
+  if (!value.startsWith('["')) return ''
+  try {
+    const parsed = JSON.parse(value)
+    return parsed.length === 1 && typeof parsed[0] === 'string' ? parsed[0] : ''
+  }
+  catch {
+    return ''
+  }
+}
 
-    i.filters?.map((i) => {
-      if (i.name == 'Radius')
-        return filtersHolder.radius = i.value ?? ''
-      if (i.name == 'PriceRange')
-        return filtersHolder.priceRange = i.value ?? ''
-      if (i.name == 'ContainsKeyWord') {
-        if (typeof i.value == 'string') {
-          return
-        }
-        return filtersHolder.keywords = JSON.parse(i.value ?? '')
-      }
-      if (i.name == 'IncludePlatforms')
-        return filtersHolder.IncludePlatforms = i.value ?? ''
-    })
-
-    const state = parseSearchState(i.state)
-    return {
-      matchCount: i.matchCount ?? 0,
-      id: i.id ?? 0,
-      name: i.name ?? '',
-      marketplace: filtersHolder.IncludePlatforms ?? '',
-      keywords: filtersHolder.keywords,
-      active: state.length === 0,
-      needsPushSetup: i.targetType === 'FireBase' && (!i.target?.trim() || i.target === '-') && state.every(flag => flag === 'DisabledInactive'),
-      pausedForInactivity: isPausedForInactivity(i.state),
-      disabledByError: isDisabledByError(i.state),
-      priceRange: filtersHolder.priceRange,
-      location: filtersHolder.radius,
-      isFlipNotification: i.filters?.some(f => f.name === 'IsFlipNotification') ?? false,
-    }
-  })
-
-  return res
-})
+const filters = computed<FilterFace[]>(() => filterStore.getUserFilters.map((i) => {
+  const criteria = parseFilters(i.filters ?? [])
+  const isFlipNotification = i.filters?.some(f => f.name === 'IsFlipNotification') ?? false
+  const category = isFlipNotification && flipCategory(i.filters?.find(f => f.name === 'ContainsKeyWord')?.value ?? '')
+  const terms = category || criteria.keywords
+    .map(group => group.filter(Boolean).join(` ${t('and')} `))
+    .filter(Boolean).join(` ${t('or')} `)
+  const state = parseSearchState(i.state)
+  const target = i.target?.trim()
+  return {
+    matchCount: i.matchCount ?? 0,
+    id: i.id ?? 0,
+    name: i.name ?? '',
+    marketplace: criteria.marketplace === 'all' ? '' : criteria.marketplace.split(',').join(', '),
+    keywords: [criteria.searchValue.trim(), ...Object.values(criteria.attributes).flat(), terms].filter(Boolean),
+    active: state.length === 0,
+    needsPushSetup: i.targetType === 'FireBase' && (!target || target === '-') && state.every(flag => flag === 'DisabledInactive'),
+    pausedForInactivity: isPausedForInactivity(i.state),
+    disabledByError: isDisabledByError(i.state),
+    priceRange: priceAnswer(criteria, t, locale.value),
+    location: nearPart(criteria, t),
+    isFlipNotification,
+  }
+}))
 
 const user = useUserStore()
 const auth = useFirebaseAuth()

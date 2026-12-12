@@ -62,7 +62,7 @@ async function openFiltersPage(listeners, tokens = [], loadFilters = async () =>
   }
   const globals = {
     ...Object.fromEntries(Object.entries(vue).filter(([name]) => /^[\w$]+$/.test(name))),
-    useI18n: () => ({ t: key => key }),
+    useI18n: () => ({ locale: vue.ref('en'), t: (key, values = {}) => [key, ...Object.values(values)].join(' ') }),
     useLocalePath: () => to => to,
     useFilterStore: () => filterStore,
     usePushNotifications: () => async () => tokens.shift(),
@@ -73,14 +73,22 @@ async function openFiltersPage(listeners, tokens = [], loadFilters = async () =>
   }
   // optional, so that the page as it was before reaches the assertions instead of failing to load
   const filterState = await import('../utils/filterState.ts').catch(() => ({}))
-  const modules = { 'vue': vue, '~/utils/filterState': filterState }
+  const modules = {
+    'vue': vue,
+    '~/utils/filterState': filterState,
+    '~/utils/filterWire': await import('../utils/filterWire.ts'),
+    '~/utils/filterSummary': await import('../utils/filterSummary.ts'),
+    'lucide-vue-next': { TagIcon: slot('i'), MapPinIcon: slot('i') },
+  }
 
   const item = await loadComponent(path.join(root, 'components/filters/filterView/FilterItem.vue'), modules, globals)
   const app = vue.createRenderer(nodeOps).createApp(await loadComponent(path.join(root, 'pages/filters/index.vue'), modules, globals))
   app.config.globalProperties.$t = key => key
   app.component('FiltersFilterViewFilterItem', item)
-  for (const name of ['NuxtLink', 'FiltersSuggestFilterDialog', 'UiHeaderLabel', 'UiFooterLabel', 'UiCreateFilterButton', 'UiDefaultContainer', 'UiGrid', 'Icon', 'FiltersFilterViewItemHeader', 'FiltersFilterViewItemSettings'])
+  for (const name of ['NuxtLink', 'FiltersSuggestFilterDialog', 'UiHeaderLabel', 'UiFooterLabel', 'UiCreateFilterButton', 'UiDefaultContainer', 'UiGrid', 'Icon', 'UiTextButton', 'UiIcon', 'FiltersFilterCardDelete'])
     app.component(name, slot('div'))
+  for (const name of ['ItemHeader', 'ItemSettings'])
+    app.component('FiltersFilterView' + name, await loadComponent(path.join(root, 'components/filters/filterView', name + '.vue'), modules, globals))
   app.component('UiButton', slot('button', (p, emit) => ({ onClick: () => emit('onClick'), disabled: p.proccessing })))
 
   const container = { tag: 'root', props: {}, children: [] }
@@ -88,6 +96,29 @@ async function openFiltersPage(listeners, tokens = [], loadFilters = async () =>
   await settle()
   return { container, saved }
 }
+
+test('saved cards show keyword alternatives, budget, radius scope and flip category', async () => {
+  const { container } = await openFiltersPage([
+    { id: 1, filters: [
+      { name: 'SearchTerm', value: 'iPhone' },
+      { name: 'ContainsKeyWord', value: 'pro,max|mini' },
+      { name: 'PriceRange', value: '50-1000000' },
+      { name: 'ReferenceCurrency', value: 'GBP' },
+      { name: 'Radius', value: '48;10;20;86150' },
+    ] },
+    { id: 2, filters: [
+      { name: 'IsFlipNotification', value: 'true' },
+      { name: 'ContainsKeyWord', value: '["Kamera"]' },
+      { name: 'PriceRange', value: '0-0' },
+    ] },
+  ])
+  const text = textOf(container)
+  assert.match(text, /iPhone.*pro and max or mini/)
+  assert.match(text, /price.from £50/)
+  assert.match(text, /pickupNearShippingAnywhere 20 86150/)
+  assert.match(text, /Kamera.*freeOnly/)
+  assert.doesNotMatch(text, /1000000|Kleinanzeigen|\["Kamera"\]/)
+})
 
 test('only a successful load can show an empty list, and a failed load can be retried', async () => {
   const first = Promise.withResolvers()

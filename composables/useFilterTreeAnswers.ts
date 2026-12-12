@@ -4,7 +4,7 @@ import type { Filter } from '~/types/FilterType'
 import { condidtion, deliveryKind, marketplaces } from '~/constants/CreateFilterConstants'
 import { DEFAULT_FILTER_COUNTRY, isAnyChoice } from '~/utils/filterWire'
 import { radiusSummary } from '~/utils/radiusScope'
-import { useFormat } from '~/composable/useFormat'
+import { priceAnswer } from '~/utils/filterSummary'
 
 export type BranchId = 'looking' | 'condition' | 'price' | 'where' | 'notify'
 export type SourceKind = 'listing' | 'photo' | 'search'
@@ -20,10 +20,8 @@ const SOURCE_TONES: Record<SourceKind, BranchTag['tone']> = { listing: 'blue', s
 /** One-line answers, "decided" dots and source tags for the branches of the filter tree. */
 export function useFilterTreeAnswers(filter: Ref<Filter>, options: { hasPhoto: () => boolean, notifyDerived: () => boolean }) {
   const { t, locale } = useI18n()
-  const { formatCurrency } = useFormat()
   const sources = reactive<Partial<Record<BranchId, { kind: SourceKind, snapshot: string }>>>({})
 
-  const price = (value: number) => formatCurrency(value, filter.value.referenceCurrency || 'EUR', locale.value)
   const labelOf = (options: { value: string, label: string }[], value: string) => t(options.find(o => o.value === value)?.label ?? value)
 
   function lookingAnswer(f: Filter): string {
@@ -36,14 +34,6 @@ export function useFilterTreeAnswers(filter: Ref<Filter>, options: { hasPhoto: (
   function conditionAnswer(f: Filter): string {
     if (isAnyChoice(f.condition)) return t('filterTree.condition.any')
     return f.condition.split(',').map(value => labelOf(condidtion, value)).join(', ')
-  }
-
-  function priceAnswer(f: Filter): string {
-    if (f.minPrice === '' && f.maxPrice === '') return t('filterTree.price.any')
-    if (f.maxPrice === 0) return t('filterTree.price.freeOnly')
-    if (f.minPrice === '') return t('filterTree.price.upTo', { max: price(Number(f.maxPrice)) })
-    if (f.maxPrice === '') return t('filterTree.price.from', { min: price(Number(f.minPrice)) })
-    return `${price(Number(f.minPrice))} – ${price(Number(f.maxPrice))}`
   }
 
   function marketplaceAnswer(f: Filter): string {
@@ -80,7 +70,7 @@ export function useFilterTreeAnswers(filter: Ref<Filter>, options: { hasPhoto: (
   const answers = computed<Record<BranchId, string>>(() => ({
     looking: lookingAnswer(filter.value),
     condition: conditionAnswer(filter.value),
-    price: priceAnswer(filter.value),
+    price: priceAnswer(filter.value, t, locale.value) || t('filterTree.price.any'),
     where: whereAnswer(filter.value),
     notify: notifyAnswer(filter.value),
   }))
