@@ -180,9 +180,10 @@ test('actual budget chip SSR distinguishes a zero maximum from an unbounded budg
   const Vue = await import('vue')
   const { renderToString } = await import('vue/server-renderer')
   const { compileScript, parse } = await import('vue/compiler-sfc')
+  const formatPrice = source.match(/const formatPrice = computed\(.+/)[0]
   const chip = source.match(/<span\s+v-if="selectedMinPrice[\s\S]*?<\/span>/)?.[0]
   assert(chip, 'Actual active-budget chip')
-  const { descriptor } = parse(`<script setup lang="ts">defineProps<{ selectedMinPrice?: number, selectedMaxPrice?: number }>(); const locale = { value: 'en' }; const selectedPriceCurrency = { value: 'SEK' }; const clearPriceFilter = () => {}; ${functionSource('formatPrice')}</script><template>${chip}</template>`)
+  const { descriptor } = parse(`<script setup lang="ts">defineProps<{ selectedMinPrice?: number, selectedMaxPrice?: number }>(); const locale = { value: 'en' }; const selectedPriceCurrency = { value: 'SEK' }; const clearPriceFilter = () => {}; const { computed } = Vue; ${formatPrice}</script><template>${chip}</template>`)
   const code = stripTypeScriptTypes(compileScript(descriptor, { id: 'budget-chip-ssr', inlineTemplate: true }).content)
     .replace(/import \{([^}]+)\} from ['"]vue['"]/g, (_, names) => `const {${names.replaceAll(' as ', ': ')}} = Vue`)
     .replace('export default', 'return')

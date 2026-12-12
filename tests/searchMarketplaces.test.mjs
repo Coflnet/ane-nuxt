@@ -174,9 +174,9 @@ test('actual catalogue cards render native scoped prices, never legacy EUR fallb
   const source = await readFile(new URL('../pages/search.vue', import.meta.url), 'utf8')
   const price = source.match(/<div[^>]+data-testid="catalogue-price"[\s\S]*?<\/div>/)?.[0]
   const scope = source.match(/<p[^>]+data-testid="catalogue-price-scope"[\s\S]*?<\/p>/)?.[0]
-  const formatPrice = source.match(/function formatPrice\(amount: number\) \{[\s\S]*?\n\}/)?.[0]
+  const formatPrice = source.match(/const formatPrice = computed\(.+/)?.[0]
   assert(price && scope && formatPrice)
-  const { descriptor } = parse(`<script setup lang="ts">const props = defineProps<{ product: object, language: string, currency: string }>(); const locale = { value: props.language }; const selectedPriceCurrency = Vue.ref(props.currency); const nativeScopedPrice = globalThis.__nativeScopedPrice; ${formatPrice}</script><template>${scope}${price}</template>`)
+  const { descriptor } = parse(`<script setup lang="ts">const props = defineProps<{ product: object, language: string, currency: string }>(); const locale = { value: props.language }; const selectedPriceCurrency = Vue.ref(props.currency); const nativeScopedPrice = globalThis.__nativeScopedPrice; const { computed } = Vue; ${formatPrice}</script><template>${scope}${price}</template>`)
   const code = stripTypeScriptTypes(compileScript(descriptor, { id: 'catalogue-price', inlineTemplate: true }).content)
     .replace(/import \{([^}]+)\} from ['"]vue['"]/g, (_, names) => `const {${names.replaceAll(' as ', ': ')}} = Vue`)
     .replace('export default', 'return')

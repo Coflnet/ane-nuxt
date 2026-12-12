@@ -1877,7 +1877,7 @@ const queryHints = computed(() => {
   if (info.impliedMaxPrice != null && selectedMaxPrice.value === undefined) {
     hints.push({
       key: 'max-price',
-      text: t('hintMaxPrice', { price: formatPrice(info.impliedMaxPrice) }),
+      text: t('hintMaxPrice', { price: formatPrice.value(info.impliedMaxPrice) }),
     })
   }
   return hints
@@ -2978,9 +2978,7 @@ watch(() => route.query, () => {
 // this watcher only reacts to subsequent query changes.
 })
 
-function formatPrice(amount: number) {
-  return new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: selectedPriceCurrency.value }).format(amount)
-}
+const formatPrice = computed(() => new Intl.NumberFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { style: 'currency', currency: selectedPriceCurrency.value }).format)
 
 /** Build a better display name when product.name is just the brand or too generic */
 function productDisplayName(product: ProductDocument): string {
