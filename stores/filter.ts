@@ -31,7 +31,7 @@ export const useFilterStore = defineStore('filter', () => {
   async function loadFilters() {
     if (!userStore.token) {
       console.error('No token found, can not load filters')
-      return
+      return false
     }
 
     const apiToken = `Bearer ${userStore.token}`
@@ -43,10 +43,11 @@ export const useFilterStore = defineStore('filter', () => {
 
     if (!loadedFilters) {
       console.error('No filters found')
-      return
+      return false
     }
 
     filters.value = loadedFilters
+    return true
   }
 
   async function saveFilter(filterToCreate: ListingListener) {

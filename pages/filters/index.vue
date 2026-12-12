@@ -25,8 +25,29 @@
     <UiDefaultContainer class="p-6">
       <UiHeaderLabel :label="$t('yourFilters')" />
 
+      <p
+        v-if="loading"
+        class="py-12 text-center"
+        role="status"
+      >
+        {{ $t('loading') }}
+      </p>
+      <div
+        v-else-if="failed"
+        class="py-12 text-center"
+        role="alert"
+      >
+        <p>{{ $t('filterLoadFailed') }}</p>
+        <UiButton
+          primary
+          class="mt-4"
+          @on-click="loadFilters"
+        >
+          {{ $t('retry') }}
+        </UiButton>
+      </div>
       <UiGrid
-        v-if="filters.length > 0"
+        v-else-if="filters.length > 0"
         :grid-size="3"
         class="mt-4"
         :grid-shink="true"
@@ -112,10 +133,26 @@ const filters = computed(() => {
   return res
 })
 
-onMounted(async () => {
-  await useUserStore().checkAuth(useFirebaseAuth()!)
-  filterStore.loadFilters()
-})
+const user = useUserStore()
+const auth = useFirebaseAuth()
+const loading = ref(true)
+const failed = ref(false)
+
+async function loadFilters() {
+  loading.value = true
+  try {
+    await user.checkAuth(auth!)
+    failed.value = !await filterStore.loadFilters()
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadFilters)
 
 useSeoMeta({
   title: () => t('aneFilters'),

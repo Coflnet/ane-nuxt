@@ -52,12 +52,12 @@ const slot = (tag, props = () => ({})) => ({
 })
 
 /** Mounts /filters with the stored filters `listeners`, as AneApi returns them */
-async function openFiltersPage(listeners, tokens = []) {
+async function openFiltersPage(listeners, tokens = [], loadFilters = async () => true) {
   const saved = []
   const filterStore = {
     getUserFilters: listeners,
     getSimplifiedFilters: Object.fromEntries(listeners.map(l => [l.id, [l.name, l.id]])),
-    loadFilters: () => {},
+    loadFilters,
     reactivateFilter: async (id, target) => saved.push({ id, target }),
   }
   const globals = {
@@ -88,6 +88,22 @@ async function openFiltersPage(listeners, tokens = []) {
   await settle()
   return { container, saved }
 }
+
+test('only a successful load can show an empty list, and a failed load can be retried', async () => {
+  const first = Promise.withResolvers()
+  let attempts = 0
+  const { container } = await openFiltersPage([], [], () => ++attempts === 1 ? first.promise : true)
+  assert.match(textOf(container), /loading/)
+  assert.doesNotMatch(textOf(container), /noFilters/)
+  first.reject(new Error('offline'))
+  await settle()
+  assert.match(textOf(container), /filterLoadFailed/)
+  assert.doesNotMatch(textOf(container), /noFilters/)
+  findAll(container, 'button')[0].props.onClick()
+  await settle()
+  assert.match(textOf(container), /noFilters/)
+  assert.doesNotMatch(textOf(container), /filterLoadFailed/)
+})
 
 // The page hard-coded every filter as active, a filter AneNotifier paused after 30 days without
 // website activity looked like it still notified and could not be switched back on.
