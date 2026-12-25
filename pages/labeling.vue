@@ -21,7 +21,9 @@
       role="alert"
       data-testid="labeling-account-error"
     >
-      <p class="text-slate-300 mb-4">{{ $t('labelingAccountCheckFailed') }}</p>
+      <p class="text-slate-300 mb-4">
+        {{ $t('labelingAccountCheckFailed') }}
+      </p>
       <button
         type="button"
         class="min-h-11 bg-indigo-600 text-white px-4 py-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-300"
@@ -286,10 +288,16 @@
             </p>
           </template>
           <template v-else>
-            <h2 v-if="!loadFailed" class="text-lg font-semibold text-white mb-1">
+            <h2
+              v-if="!loadFailed"
+              class="text-lg font-semibold text-white mb-1"
+            >
               {{ $t('labelingEmptyTitle') }}
             </h2>
-            <p v-if="!loadFailed" class="text-slate-400 mb-4">
+            <p
+              v-if="!loadFailed"
+              class="text-slate-400 mb-4"
+            >
               {{ $t('labelingEmptyText') }}
             </p>
             <div class="flex justify-center gap-2">
@@ -500,7 +508,11 @@
           <summary class="cursor-pointer rounded-lg bg-slate-800 p-4 text-slate-200">
             {{ $t('labelingStatsTitle') }}
           </summary>
-          <p v-if="statsOpen && statsLoading" role="status" class="p-4 text-slate-400">
+          <p
+            v-if="statsOpen && statsLoading"
+            role="status"
+            class="p-4 text-slate-400"
+          >
             {{ $t('loading') }}
           </p>
           <LabelingStatsPanel

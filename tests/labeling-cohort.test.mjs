@@ -21,7 +21,9 @@ test('receipt freezes exact opaque pair membership and capture commitments befor
   batch[0].pairId = 'changed'
   assert.deepEqual(receipt.pairs.map(p => p.pairId), ['p1', 'p2'])
   assert.throws(() => receipt.pairs.push(pair('p3')))
-  assert.throws(() => { receipt.selector.from = 'changed' })
+  assert.throws(() => {
+    receipt.selector.from = 'changed'
+  })
   assert.equal(JSON.stringify(receipt).includes('similarity'), false)
 })
 
@@ -29,6 +31,6 @@ test('missing commitments, duplicate identities and diagnostic exposure never be
   const cohort = parseCohortQuery(query)
   assert.throws(() => freezeCohort(cohort, [{ ...pair('p1'), captureCommitment: undefined }]))
   assert.throws(() => freezeCohort(cohort, [pair('p1'), pair('p1')]))
-  assert.throws(() => freezeCohort(cohort, [{ ...pair('p1'), similarity: .99 }]))
+  assert.throws(() => freezeCohort(cohort, [{ ...pair('p1'), similarity: 0.99 }]))
   assert.throws(() => freezeCohort(cohort, Array.from({ length: 51 }, (_, i) => pair(`p${i}`))))
 })

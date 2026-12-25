@@ -44,8 +44,8 @@
                   v-for="term in popularSearches"
                   :key="term"
                   :href="localePath({ path: '/search', query: { q: term } })"
-                  @click="submitSearchLink($event, term)"
                   class="px-3 py-1 rounded-full bg-gray-800 text-gray-200 hover:bg-gray-700 hover:text-white transition-colors"
+                  @click="submitSearchLink($event, term)"
                 >{{ term }}</a>
               </div>
               <a

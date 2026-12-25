@@ -461,7 +461,6 @@ test('dragging a price slider keeps the opposite empty budget bound unbounded', 
   }
 })
 
-
 test('an empty next page stops pagination even if the advertised total is stale', async () => {
   const page = await lifecycle()
   try {
@@ -542,7 +541,7 @@ test('actual pagination control offers manual loading below the auto-load thresh
       app.config.globalProperties.$t = (key, fallback) => messages[key] || fallback || key
       const html = await renderToString(app)
       assert(html.includes('data-testid="search-load-more"'), 'Manual paging remains available if the sentinel stops firing')
-      assert.equal(/<button[^>]*\sdisabled(?:[\s=>])/.test(html), loadingMore)
+      assert.equal(/<button[^>]*\sdisabled[\s=>]/.test(html), loadingMore)
       if (!searchError && !loadingMore) assert(html.includes('(20 / 40)'))
       if (searchError) {
         assert(html.includes('role="alert"'))
