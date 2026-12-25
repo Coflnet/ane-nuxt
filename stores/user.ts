@@ -393,9 +393,10 @@ export const useUserStore = defineStore('user', () => {
 
       remainingFilters.value = (response.listenerLimit ?? 3) - (response.listenerCount ?? 0)
 
+      const used = response.searchesUsedMonthly ?? 0
       return {
-        used: response.searchesUsedMonthly ?? 0,
-        total: response.activeSearchesLeft ?? 0,
+        used,
+        total: used + (response.activeSearchesLeft ?? 0),
         refreshData: getTimeTillSubscriptionRenewal(subscriptionStartDate.value),
       }
     }
