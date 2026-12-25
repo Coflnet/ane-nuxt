@@ -9,7 +9,7 @@
         :min="0"
         :max="currentSearches"
         :end-label="$t('totalSearches', { amount: currentSearches })"
-        :indicator-text="`${$t('remainingRequests')} ${currentSearches - usedSearches}`"
+        :end-tooltip="$t('totalSearchesInfo')"
       />
       <UiLinkLabel href="/subscriptions">
         <UiFooterLabel :label="daysRemaining == 0 ? $t('noReset') : $t('timeTillReset', daysRemaining)" />
@@ -20,7 +20,7 @@
 
 <script setup lang="ts">
 const currentSearches = ref(0)
-const usedSearches = ref(40)
+const usedSearches = ref(0)
 const daysRemaining = ref(0)
 
 async function loadPremiumSearches() {

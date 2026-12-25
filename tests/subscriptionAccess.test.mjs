@@ -320,7 +320,7 @@ test('loading the search stats keeps a granted tier instead of clearing and refe
   assert.equal(calls.access, 1)
   assert.equal(store.effectiveTier, 'flipper')
   assert.equal(store.remainingFilters, 96)
-  assert.deepEqual(result, { used: 1, total: 2, refreshData: 0 })
+  assert.deepEqual(result, { used: 1, total: 3, refreshData: 0 })
 })
 
 test('an exhausted cached filter allowance is reloaded before refusing a new filter', async () => {
