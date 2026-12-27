@@ -32,7 +32,9 @@ async function mountPage(api, autoLoadPhotos = true, search = '') {
     const useLabelingApi = () => ({ photo: async () => new Blob(['synthetic fixture']), ...api }), useUserStore = () => ({ isLoggedIn: true, token: 'test' });
     const labelingErrorStatus = () => 0, LabelingStatsPanel = { render: () => null };
     ${code}`)(Vue, queue, sender, cohort, api, shortcutFor, (guard) => { leave = guard })
-  const node = (type, text = '') => ({ type, tagName: type.toUpperCase(), text, props: {}, children: [], get options() { return this.children.filter(child => child.type === 'option') }, parent: null, addEventListener() {}, removeEventListener() {}, getRootNode: () => ({ activeElement: null }) })
+  const node = (type, text = '') => ({ type, tagName: type.toUpperCase(), text, props: {}, children: [], get options() {
+    return this.children.filter(child => child.type === 'option')
+  }, parent: null, addEventListener() {}, removeEventListener() {}, getRootNode: () => ({ activeElement: null }) })
   const renderer = Vue.createRenderer({
     createElement: node, createText: text => node('#text', text), createComment: text => node('#comment', text),
     setText: (n, text) => { n.text = text }, setElementText: (n, text) => {
@@ -624,12 +626,18 @@ test('fixed batch freezes one blind response, requires receipt before hotkeys/bu
   const calls = [], requests = []
   let blob
   const create = URL.createObjectURL
-  URL.createObjectURL = value => { if (value.type === 'application/json') blob = value; return create(value) }
+  URL.createObjectURL = (value) => {
+    if (value.type === 'application/json') blob = value
+    return create(value)
+  }
   const previousDocument = globalThis.document
   globalThis.document = { createElement: () => ({ click() {} }) }
   const view = await mountPage({
     me: async () => ({ canLabel: true, userId: 'reviewer' }), stats: async () => null,
-    next: async (...args) => { requests.push(args); return [{ ...pair(1), captureCommitment: 'b'.repeat(64), cohortPolicyFingerprint: 'a'.repeat(64) }] },
+    next: async (...args) => {
+      requests.push(args)
+      return [{ ...pair(1), captureCommitment: 'b'.repeat(64), cohortPolicyFingerprint: 'a'.repeat(64) }]
+    },
     diagnostics: async () => { throw new Error('must remain blind') },
     label: async (...args) => { calls.push(args) },
   }, true, query)
@@ -649,14 +657,24 @@ test('fixed batch freezes one blind response, requires receipt before hotkeys/bu
     assert.equal(requests.length, 1)
     assert.equal(view.find('labeling-reload'), undefined, 'a frozen batch uses explicit new selection instead of an ineffective reload')
   }
-  finally { view.unmount(); URL.createObjectURL = create; globalThis.document = previousDocument }
+  finally {
+    view.unmount()
+    URL.createObjectURL = create
+    globalThis.document = previousDocument
+  }
 })
 
 test('invalid cohort links fail without fetching a normal queue', async () => {
   let next = 0
   const view = await mountPage({ me: async () => ({ canLabel: true, userId: 'reviewer' }),
-    stats: async () => null, next: async () => { next++; return [] } }, true, '?cohortMode=enforce')
-  try { assert.equal(next, 0); assert.ok(view.find('labeling-cohort-error')) }
+    stats: async () => null, next: async () => {
+      next++
+      return []
+    } }, true, '?cohortMode=enforce')
+  try {
+    assert.equal(next, 0)
+    assert.ok(view.find('labeling-cohort-error'))
+  }
   finally { view.unmount() }
 })
 
@@ -690,7 +708,10 @@ test('late normal diagnostics cannot enter a same-ID cohort and prior browser ex
   const reused = pair(1)
   let blob
   const create = URL.createObjectURL
-  URL.createObjectURL = value => { if (value.type === 'application/json') blob = value; return create(value) }
+  URL.createObjectURL = (value) => {
+    if (value.type === 'application/json') blob = value
+    return create(value)
+  }
   const previousDocument = globalThis.document
   globalThis.document = { createElement: () => ({ click() {} }) }
   const view = await mountPage({
@@ -722,7 +743,11 @@ test('late normal diagnostics cannot enter a same-ID cohort and prior browser ex
     await view.click('labeling-answer-1')
     assert.deepEqual(calls, [['p1', 'same_item', 'diagnostic', 'b'.repeat(64)]])
   }
-  finally { view.unmount(); URL.createObjectURL = create; globalThis.document = previousDocument }
+  finally {
+    view.unmount()
+    URL.createObjectURL = create
+    globalThis.document = previousDocument
+  }
 })
 
 test('same pair stays diagnostically exposed after viewing normal diagnostics and entering a fresh cohort response', async () => {
@@ -746,13 +771,18 @@ test('same pair stays diagnostically exposed after viewing normal diagnostics an
   finally { view.unmount() }
 })
 
-
 test('account lookup failure offers retry and opens the queue after recovery', async () => {
   let checks = 0, batches = 0
   const view = await mountPage({
-    me: async () => { if (++checks === 1) throw { statusCode: 503 }; return { canLabel: true, userId: 'reviewer' } },
+    me: async () => {
+      if (++checks === 1) throw { statusCode: 503 }
+      return { canLabel: true, userId: 'reviewer' }
+    },
     stats: async () => null,
-    next: async () => { batches++; return [pair(1)] },
+    next: async () => {
+      batches++
+      return [pair(1)]
+    },
   })
   try {
     assert.ok(view.find('labeling-account-error'))
@@ -770,7 +800,10 @@ test('account lookup failure offers retry and opens the queue after recovery', a
 test('a completed account denial still shows the actual user id without loading pairs', async () => {
   let batches = 0
   const view = await mountPage({ me: async () => ({ canLabel: false, userId: 'reviewer-not-enabled' }),
-    next: async () => { batches++; return [] } })
+    next: async () => {
+      batches++
+      return []
+    } })
   try {
     assert.ok(view.find('labeling-not-enabled'))
     assert.equal(view.find('labeling-user-id').text, 'reviewer-not-enabled')
@@ -782,11 +815,16 @@ test('a completed account denial still shows the actual user id without loading 
 
 test('pair loading follows account success and reviewing does not fetch collapsed stats', async () => {
   let deliverPairs, statsCalls = 0, saves = 0
-  const pendingPairs = new Promise(resolve => { deliverPairs = resolve })
+  const pendingPairs = new Promise((resolve) => {
+    deliverPairs = resolve
+  })
   const view = await mountPage({
     me: async () => ({ canLabel: true, userId: 'reviewer' }),
     next: () => pendingPairs,
-    stats: () => { statsCalls++; return new Promise(() => {}) },
+    stats: () => {
+      statsCalls++
+      return new Promise(() => {})
+    },
     label: async () => { saves++ },
   })
   try {
@@ -811,7 +849,10 @@ test('expanding statistics fetches on demand and a failed fetch can be retried',
   const view = await mountPage({
     me: async () => ({ canLabel: true, userId: 'reviewer' }),
     next: async () => [pair(1)],
-    stats: async () => { if (++statsCalls === 1) throw new Error('temporary'); return { candidates: 1 } },
+    stats: async () => {
+      if (++statsCalls === 1) throw new Error('temporary')
+      return { candidates: 1 }
+    },
   })
   try {
     assert.equal(statsCalls, 0)
@@ -832,7 +873,10 @@ test('pair lookup failure shows a recoverable error without claiming the queue i
   let batches = 0
   const view = await mountPage({
     me: async () => ({ canLabel: true, userId: 'reviewer' }),
-    next: async () => { if (++batches === 1) throw new Error('temporary'); return [pair(1)] },
+    next: async () => {
+      if (++batches === 1) throw new Error('temporary')
+      return [pair(1)]
+    },
     stats: async () => { throw new Error('unexpected statistics request') },
   })
   try {
@@ -847,10 +891,11 @@ test('pair lookup failure shows a recoverable error without claiming the queue i
   finally { view.unmount() }
 })
 
-
 test('reopening pending statistics shares one fetch and later saves can refresh them', async () => {
   let deliverStats, statsCalls = 0, saves = 0
-  const pendingStats = new Promise(resolve => { deliverStats = resolve })
+  const pendingStats = new Promise((resolve) => {
+    deliverStats = resolve
+  })
   const view = await mountPage({
     me: async () => ({ canLabel: true, userId: 'reviewer' }),
     next: async () => Array.from({ length: 8 }, (_, index) => pair(index + 1)),

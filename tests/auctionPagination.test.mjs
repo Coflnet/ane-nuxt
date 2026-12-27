@@ -8,13 +8,15 @@ const page = await readFile(new URL('../pages/auctions.vue', import.meta.url), '
 const setup = page.split('<script setup lang="ts">')[1].split('useSeoMeta(')[0].replace(/^import .*$/gm, '')
 
 function openPage(fetchMatches) {
-  const user = { checkAuth: async () => { user.token = 'signed-in' } }
+  const user = { checkAuth: async () => {
+    user.token = 'signed-in'
+  } }
   const events = {}
   const globals = {
     events, ref, defaultWindow: {}, useI18n: () => ({}), useFirebaseAuth: () => ({}), useUserStore: () => user,
     useListingStore: () => ({ fetchMatches }),
     useFilterStore: () => ({ getUserFilters: [], loadFilters: async () => { events.filterToken = user.token } }),
-    onMounted: load => { events.mount = load },
+    onMounted: (load) => { events.mount = load },
     useInfiniteScroll: (_, load, options) => { events.canScroll = options.canLoadMore },
   }
   return new Function(...Object.keys(globals), `${stripTypeScriptTypes(setup)}

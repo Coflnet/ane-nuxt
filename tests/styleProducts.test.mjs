@@ -31,7 +31,10 @@ test('style loader skips ineligible products, hides empty success and offers ret
   let calls = 0
   const scope = { stylesRequest: undefined, similarStyles: { value: [] }, stylesError: { value: false }, stylesLoading: { value: false },
     stylesEligible: { value: false }, offerFilter: { value: emptyOfferFilter() }, API_BASE: 'https://api.invalid', productId: 'product',
-    buildProductResourceUrl, buildMatchesParams, $fetch: async () => { calls++; return [] } }
+    buildProductResourceUrl, buildMatchesParams, $fetch: async () => {
+      calls++
+      return []
+    } }
   const load = new Function('scope', `with (scope) { ${loader}; return loadSimilarStyles }`)(scope)
   await load()
   assert.equal(calls, 0)
@@ -41,7 +44,9 @@ test('style loader skips ineligible products, hides empty success and offers ret
   assert.deepEqual(scope.similarStyles.value, [])
   assert.equal(scope.stylesError.value, false)
   assert.equal(scope.stylesLoading.value, false)
-  scope.$fetch = async () => { throw new Error('unavailable') }
+  scope.$fetch = async () => {
+    throw new Error('unavailable')
+  }
   await load()
   assert.equal(scope.stylesError.value, true)
   assert.equal(scope.stylesLoading.value, false)

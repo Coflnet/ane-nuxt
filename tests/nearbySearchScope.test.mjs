@@ -24,7 +24,8 @@ async function initialPage(query) {
     selectedBatteryMin: ref(undefined), selectedBatteryMax: ref(undefined),
     invalidMeasurementRange: computed(() => hasInvalidMeasurementRange(query)),
     fetchTopLevelCategories: async () => {}, ensureGermanLabels: async () => {},
-    fetchGlobalCategoryCounts() { counts.push('global') }, ensureCountsBySlug() { counts.push('slug') }, setupScrollObserver() {}, lookupZipCode: async () => {},
+    fetchGlobalCategoryCounts() { counts.push('global') },
+    ensureCountsBySlug() { counts.push('slug') }, setupScrollObserver() {}, lookupZipCode: async () => {},
     applySearchResponse() {}, hasSearched: ref(false), searchError: ref(false),
     searchProducts: async ({ query }) => {
       requests.push(query)

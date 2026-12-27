@@ -7,7 +7,10 @@
   >
     <div class="flex flex-wrap items-center gap-2">
       <!-- My country + country picker -->
-      <div class="inline-flex max-w-full flex-wrap sm:flex-nowrap items-stretch rounded-xl sm:rounded-full overflow-hidden border" :class="active === 'country' ? 'border-blue-500/60' : 'border-slate-600/50'">
+      <div
+        class="inline-flex max-w-full flex-wrap sm:flex-nowrap items-stretch rounded-xl sm:rounded-full overflow-hidden border"
+        :class="active === 'country' ? 'border-blue-500/60' : 'border-slate-600/50'"
+      >
         <button
           type="button"
           class="min-h-11 px-4 py-2 text-sm font-medium transition-colors inline-flex items-center gap-2"

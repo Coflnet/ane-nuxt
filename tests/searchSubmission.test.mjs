@@ -37,7 +37,9 @@ test('a submitted route hands off one dated ID without placing it in navigation 
     assert.equal(results.takeSearchSubmission('/search?q=camera'), undefined)
 
     let repeat
-    await results.submitSearch(target, 'camera', async id => { repeat = id })
+    await results.submitSearch(target, 'camera', async (id) => {
+      repeat = id
+    })
     assert.match(repeat, idPattern)
     assert.notEqual(repeat, first)
     assert.equal(results.takeSearchSubmission('/search?q=camera'), undefined)
@@ -93,7 +95,7 @@ test('direct product and category picks send original typed text without delayin
       return Promise.reject(new Error('analytics unavailable'))
     },
     emit: (...args) => { calls.push(args) },
-    navigateTo: path => { calls.push([path]) },
+    navigateTo: (path) => { calls.push([path]) },
   }
   const code = extracted(productSource, ['recordDirectSelection', 'selectSuggestion', 'selectCategory'])
   const { selectSuggestion, selectCategory } = new Function('state', `with (state) { ${code}; return { selectSuggestion, selectCategory } }`)(state)

@@ -286,7 +286,10 @@
         >
           {{ $t('measurementRangeInvalid') }}
         </p>
-        <template v-for="filter in yearRangeFilters" :key="filter.key">
+        <template
+          v-for="filter in yearRangeFilters"
+          :key="filter.key"
+        >
           <span
             v-if="filter.min !== undefined || filter.max !== undefined"
             class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-purple-500/20 text-purple-400 text-xs border border-purple-500/30"
@@ -344,7 +347,10 @@
               >
               <span>
                 {{ $t(includePartOffers && !includeIndividualOffers ? 'includePartOffers' : 'includeIndividualOffers') }}
-                <span v-if="!includePartOffers || includeIndividualOffers" class="block mt-1 text-xs text-slate-400">{{ $t('includeIndividualOffersHint') }}</span>
+                <span
+                  v-if="!includePartOffers || includeIndividualOffers"
+                  class="block mt-1 text-xs text-slate-400"
+                >{{ $t('includeIndividualOffersHint') }}</span>
               </span>
             </label>
           </template>
@@ -677,7 +683,10 @@
             @apply="range => applyRange('screen_size', range)"
           />
 
-          <template v-for="filter in yearRangeFilters" :key="filter.key">
+          <template
+            v-for="filter in yearRangeFilters"
+            :key="filter.key"
+          >
             <FiltersNumberRangeFilter
               v-if="filter.bounds"
               :title="localizeAttrKey(filter.key)"
