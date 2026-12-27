@@ -597,7 +597,6 @@
   "recentMatches": "Recent Matches",
   "viewMatches": "View all matches",
   "createOrAdjustFilters": "Try adjusting your filters or creating a new one",
-  "remainingRequests": "Remaining Premium Searches",
   "usedSearches": "Used Premium Searches",
   "notificationsChannels": "Notification Channels",
   "loadRemainingError": "Error loading premium searches",
@@ -714,7 +713,8 @@
       "description": "Get notified immediately when new items matching your criteria are posted on {name}, giving you the first opportunity to purchase."
     }
   },
-  "totalSearches": "Searches {amount}",
+  "totalSearches": "Total {amount}",
+  "totalSearchesInfo": "This is the total amount of premium search requests available this month to you.",
   "overviewDescription": "View a overview of your actions that matched your filters and more",
   "aneDashboard": "ANE Dashboard",
   "auctionsDescription": "View the actions that matched your custom filters",
