@@ -79,7 +79,7 @@ test('unmodelled saved filters are passed through unchanged, CommercialSeller/To
     { name: 'TotalCost', value: '5-9' }, { name: 'SearchTerm', value: 'x' }, { name: 'Locale', value: 'de' }, { name: 'IsBlacklist', value: true },
   ]
   const wire = buildFilters(parseFilters(saved), ctx)
-  assert.deepEqual(names(wire), ['IncludePlatforms', 'CommercialSeller', 'SearchTerm', 'TotalCost', 'ReferenceCurrency', 'IsFlipNotification', 'MinProfit', 'Locale', 'IsBlacklist'])
+  assert.deepEqual(names(wire), ['CommercialSeller', 'SearchTerm', 'TotalCost', 'IsFlipNotification', 'MinProfit', 'Locale', 'IsBlacklist'])
   assert.equal(value(wire, 'CommercialSeller'), 'false')
   assert.equal(value(wire, 'TotalCost'), '5-9')
   assert.equal(value(wire, 'IsBlacklist'), true)
@@ -147,4 +147,24 @@ test('free items: max 0 encodes "0-0" and round-trips; empty fields mean any pri
 test('min above max does not crash', () => {
   assert.equal(encodePriceRange(5, 0), '5-0')
   assert.deepEqual(decodePriceRange('5-0'), { minPrice: 5, maxPrice: 0 })
+})
+
+test('overlooked flip edit preserves switch, usual price, currency and category without a blank search', () => {
+  for (const setting of ['auto', '100.50']) {
+    const state = parseFilters([{ name: 'IsFlipNotification', value: 'true' }, { name: 'ReferenceCurrency', value: 'GBP' }, { name: 'ContainsKeyWord', value: '["sweaters"]' }, { name: 'OverlookedDeal', value: setting }])
+    const wire = buildFilters(state, ctx)
+    assert.equal(state.overlookedDeal, setting)
+    assert.equal(value(wire, 'OverlookedDeal'), setting)
+    assert.equal(value(wire, 'ReferenceCurrency'), 'GBP')
+    assert.equal(value(wire, 'ContainsKeyWord'), '["sweaters"]')
+    assert.equal(value(wire, 'SearchTerm'), undefined)
+    state.overlookedDeal = ''
+    assert.equal(value(buildFilters(state, ctx), 'OverlookedDeal'), undefined)
+  }
+  assert.equal(value(buildFilters({ ...defaultFilterState(), overlookedDeal: 'auto' }, ctx), 'OverlookedDeal'), undefined)
+  const mixed = parseFilters([{ name: 'IsFlipNotification', value: 'true' }, { name: 'OverlookedDeal', value: 'auto' }])
+  assert.equal(value(buildFilters(mixed, ctx), 'ReferenceCurrency'), undefined)
+  assert.equal(value(buildFilters(mixed, ctx), 'IncludePlatforms'), undefined)
+  mixed.marketplace = 'Ebay,Willhaben'
+  assert.equal(value(buildFilters(mixed, ctx), 'IncludePlatforms'), 'Ebay,Willhaben')
 })

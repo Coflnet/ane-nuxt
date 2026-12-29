@@ -36,6 +36,16 @@
   "currency": "Währung",
   "allCurrencies": "Alle Währungen",
   "removeFilter": "Filter entfernen",
+  "overlookedDeal": {
+    "title": "Übersehene Schnäppchen",
+    "hint": "Blendet riskante Zahlungsforderungen, Angebote mit Verkäuferwarnungen und beworbene Sammlereditionen aus. Automatisch müssen zwei Vergleichspreise höchstens 25 % vom Angebotspreis abweichen. Versand und Seltenheit lassen sich so nicht bestätigen.",
+    "usualPrice": "Üblicher Preis der normalen Variante",
+    "priceHint": "Leer lassen für die Automatik. Mit Preis gilt ±25 % und der Median der Vergleichspreise muss darüber liegen. Bei 20 für einen normalen Pullover also 15–25 und ein Median über 25. Ein Währungswechsel löscht den Preis.",
+    "currencyHint": "Wähle eine einzelne Währung, um einen üblichen Preis einzugeben.",
+    "invalidPrice": "Gib einen positiven Preis ein.",
+    "previewUnavailable": "Übersehene Schnäppchen werden bei Flips mit Referenzpreisen ausgewertet. Teste diesen Filter im Flip-Feed.",
+    "openFeed": "Flip-Feed öffnen"
+  },
   "flipSources": {
     "all": "Alle",
     "clear": "Alle Marktplätze",

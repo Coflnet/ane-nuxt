@@ -28,7 +28,7 @@
         :disabled-string="$t('budgetReferenceCurrencyNote')"
       />
       <p class="mt-2 text-sm text-slate-400">
-        {{ $t('budgetCurrencyNote', { currency: budgetCurrency }) }}
+        {{ budgetCurrency === '*' ? $t('overlookedDeal.currencyHint') : $t('budgetCurrencyNote', { currency: budgetCurrency }) }}
         <span v-if="hasReferencePrice">{{ $t('budgetReferenceCurrencyNote') }}</span>
       </p>
     </div>
@@ -42,12 +42,13 @@ const model = defineModel<Filter>()
 defineProps<{ minLabel?: string, maxLabel?: string, anyPlaceholder?: string }>()
 
 const hasReferencePrice = computed(() => !!model.value!.referenceUrl && model.value!.referencePrice > 0)
+const isFlip = computed(() => model.value!.passthrough.some(entry => entry.name === 'IsFlipNotification'))
 const budgetCurrency = computed({
-  get: () => model.value!.referenceCurrency || 'EUR',
-  set: (currency: string) => { if (!hasReferencePrice.value) model.value!.referenceCurrency = currency },
+  get: () => model.value!.referenceCurrency || (isFlip.value ? '*' : 'EUR'),
+  set: (currency: string) => { if (!hasReferencePrice.value) model.value!.referenceCurrency = currency === '*' ? '' : currency },
 })
-const currencyOptions = computed(() => [...new Set(['EUR', 'GBP', 'SEK', 'PLN', budgetCurrency.value])]
-  .map(value => ({ value, label: value })))
+const currencyOptions = computed(() => [...new Set(['EUR', 'GBP', 'SEK', 'PLN', ...(isFlip.value ? ['*'] : []), budgetCurrency.value])]
+  .map(value => ({ value, label: value === '*' ? 'allCurrencies' : value })))
 
 watch(() => model.value!.marketplace, (marketplace) => {
   // Only the first unambiguous choice on a new alert supplies a default; explicit and saved currencies win.

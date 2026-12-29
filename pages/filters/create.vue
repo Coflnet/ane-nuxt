@@ -95,13 +95,27 @@
             :has-photo="!!filter.visualSimilarity"
             :is-new-filter="isNewFilter"
             :saving="savingFilter"
-            :disabled="!visualReady || feedback.pending.value"
+            :disabled="!visualReady || feedback.pending.value || !validOverlookedDeal(filter.overlookedDeal, filter.referenceCurrency)"
           />
         </FiltersTreeFilterTree>
       </fieldset>
 
       <aside class="min-w-0 flex-[1_1_340px] lg:sticky lg:top-4">
+        <section
+          v-if="filter.overlookedDeal"
+          class="rounded-xl bg-slate-800 p-4 text-sm text-slate-300"
+        >
+          <p>{{ $t('overlookedDeal.previewUnavailable') }}</p>
+          <NuxtLink
+            :to="localePath('/flipper')"
+            target="_blank"
+            class="mt-2 inline-block text-indigo-300 underline"
+          >
+            {{ $t('overlookedDeal.openFeed') }}
+          </NuxtLink>
+        </section>
         <FiltersTreeMatchingOffers
+          v-else
           :offers="offers.offers.value"
           :above-max="offers.aboveMax.value"
           :max-price="filter.maxPrice"
@@ -128,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import { validOverlookedDeal } from '~/utils/overlookedDeal'
 import { getLocation } from '~/src/api-client'
 import type { ClientModelListingListener as ListingListener } from '~/src/api-client'
 import type { Filter, WireFilter } from '~/types/FilterType'
@@ -158,6 +173,9 @@ const savedFilter = computed(() => filterStore.getUserFilters.find(item => Numbe
 // Prefill is applied during setup, before the dropdowns mount and fall back to "all".
 const prefill: FilterPrefill = isNewFilter.value ? parseFilterPrefillQuery(route.query, marketplaces.map(m => m.value)) : {}
 const filter = ref<Filter>({ ...defaultFilterState(isNewFilter.value), ...prefillFormFields(prefill) } as Filter)
+watch(() => [filter.value, filter.value.referenceCurrency] as const, ([current, currency], [previous, oldCurrency]) => {
+  if (current === previous && currency !== oldCurrency && current.overlookedDeal && current.overlookedDeal !== 'auto') current.overlookedDeal = 'auto'
+})
 
 const savingFilter = ref(false)
 const referenceDirty = ref(false)
@@ -287,7 +305,7 @@ const feedback = useStyleFeedback({
   fetcher: $fetch as <T>(url: string, options: Record<string, unknown>) => Promise<T>,
 })
 
-const hasSomethingToMatch = computed(() => !!filter.value.searchValue.trim() || (styleMode.value && !!filter.value.visualSimilarity))
+const hasSomethingToMatch = computed(() => !filter.value.overlookedDeal && (!!filter.value.searchValue.trim() || (styleMode.value && !!filter.value.visualSimilarity)))
 
 /** Everything that changes which offers match; notification edits do not refetch. */
 function matchSignature() {
@@ -479,7 +497,7 @@ function wireContext(location: [string, string] | null) {
 }
 
 async function saveFilter() {
-  if (!visualReady.value || feedback.pending.value || savingFilter.value) return
+  if (!visualReady.value || feedback.pending.value || savingFilter.value || !validOverlookedDeal(filter.value.overlookedDeal, filter.value.referenceCurrency)) return
   const error = notificationTargetError(filter.value.notificationType, filter.value.notificationTarget)
   if (error) {
     openBranch.value = 'notify'
@@ -529,7 +547,7 @@ async function filterToCreate(preview = false): Promise<ListingListener | null> 
     : rawFilter.notificationType === 'FireBase' ? await connectPushNotifications() : rawFilter.notificationTarget.trim()
   if (!preview && rawFilter.notificationType === 'FireBase' && !target) return null
   return {
-    name: rawFilter.searchValue.slice(0, 12) || (styleMode.value ? t('styleSearch.title') : ''),
+    name: (rawFilter.passthrough.some(entry => entry.name === 'IsFlipNotification') ? rawFilter.name : '') || rawFilter.searchValue.slice(0, 12) || (styleMode.value ? t('styleSearch.title') : ''),
     userId: '',
     id: rawFilter.id,
     target,

@@ -55,6 +55,7 @@ export function defaultFilterState(isNew = true): Filter {
     frequency: '',
     fuzzyness: '0',
     scamProtection: isNew ? '2' : '0',
+    overlookedDeal: '',
     visualSimilarity: '',
     referenceUrl: '',
     referenceTitle: '',
@@ -112,8 +113,13 @@ function keywordGroups(state: Filter): string | undefined {
   return groups.length ? groups.join('|') : undefined
 }
 
-function platforms(state: Filter, ctx: BuildFiltersContext): string {
-  return state.marketplace === 'all' ? ctx.freeMarketplaces.join(',') : state.marketplace
+function isFlipAlert(state: Filter) {
+  return state.passthrough.some(entry => entry.name === 'IsFlipNotification')
+}
+
+function platforms(state: Filter, ctx: BuildFiltersContext): string | undefined {
+  if (state.marketplace !== 'all') return state.marketplace
+  return isFlipAlert(state) ? undefined : ctx.freeMarketplaces.join(',')
 }
 
 function sendsRadius(state: Filter, ctx: BuildFiltersContext): boolean {
@@ -151,7 +157,7 @@ const ENCODERS: [string, Encoder | null][] = [
   ['CommercialSeller', null],
   ['Radius', radius],
   ['RadiusScope', radiusScope],
-  ['SearchTerm', searchTerm],
+  ['SearchTerm', (s, ctx) => isFlipAlert(s) ? orNothing(searchTerm(s, ctx)) : searchTerm(s, ctx)],
   ['Attributes', (s, ctx) => (sendsAttributes(s, ctx) ? encodeAttributes(s.attributes) : undefined)],
   ['TotalCost', null],
   ['ContainsKeyWord', keywordGroups],
@@ -161,13 +167,14 @@ const ENCODERS: [string, Encoder | null][] = [
   ['ReferenceTitle', s => orNothing(s.referenceTitle)],
   ['ReferenceMarketplace', s => orNothing(s.referenceMarketplace)],
   ['ReferencePrice', s => (s.referencePrice ? String(s.referencePrice) : undefined)],
-  // Doubles as the budget currency, so it is always sent.
-  ['ReferenceCurrency', s => s.referenceCurrency || 'EUR'],
+  // Defaults to the budget currency for regular alerts; flips can span currencies.
+  ['ReferenceCurrency', s => s.referenceCurrency || (isFlipAlert(s) ? undefined : 'EUR')],
   ['ReferenceSelector', s => orNothing(s.referenceSelector)],
   ['ReferenceAdditionalSelectors', s => orNothing(s.referenceAdditionalSelectors?.join('\n'))],
   ['ReferenceLastRefreshedAt', s => orNothing(s.referenceLastRefreshedAt)],
   // The backend applies it to every listing, so it is only sent for a Kleinanzeigen-only filter.
   ['KleinanzeigenKategorie', s => (s.marketplace === 'Kleinanzeigen' ? orNothing(s.kleinanzeigenCategory) : undefined)],
+  ['OverlookedDeal', s => isFlipAlert(s) ? orNothing(s.overlookedDeal) : undefined],
   ['ScamProtection', (s, ctx) => (ctx.scamProtectionSupported && s.scamProtection !== '0' ? s.scamProtection : undefined)],
 ]
 
@@ -228,6 +235,7 @@ const DECODERS: Record<string, Decoder> = {
   },
   ReferenceLastRefreshedAt: (s, v) => { s.referenceLastRefreshedAt = v },
   KleinanzeigenKategorie: (s, v) => { s.kleinanzeigenCategory = v },
+  OverlookedDeal: (s, v) => { s.overlookedDeal = v },
   ScamProtection: (s, v) => { s.scamProtection = v === '1' || v === '2' || v === '3' ? v : '0' },
 }
 
@@ -237,7 +245,9 @@ export function parseFilters(filters: { name?: string | null, value?: unknown }[
   for (const item of filters) {
     if (!item.name) continue
     const decode = DECODERS[item.name]
-    if (decode) decode(state, item.value == null ? '' : String(item.value))
+    if (item.name === 'ContainsKeyWord' && filters.some(entry => entry.name === 'IsFlipNotification') && typeof item.value === 'string' && item.value.startsWith('['))
+      state.passthrough.push({ name: item.name, value: item.value })
+    else if (decode) decode(state, item.value == null ? '' : String(item.value))
     else if (!state.passthrough.some(entry => entry.name === item.name))
       state.passthrough.push({ name: item.name, value: item.value as WireFilter['value'] })
   }

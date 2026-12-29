@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { validOverlookedDeal, matchesOverlookedDeal } from '../utils/overlookedDeal.ts'
 import { notificationTargetError } from '../utils/notifyDefault.ts'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
@@ -19,8 +20,10 @@ test('actual feed currency logic preserves explicit normalized currency and only
 })
 
 const saveSource = source.slice(source.indexOf('async function saveFlipFilter()'), source.indexOf('// --- Filters (persisted'))
-const save = new Function('filterName', 'userStore', 'hasSelectedCurrency', 'filters', 'filterNotifyType', 'filterTargets', 'addFilter', 'showSaveFilterDialog', 'push', 'notificationTargetError', 'connectPushNotifications',
+const createSave = new Function('validOverlookedDeal', 'filterName', 'userStore', 'hasSelectedCurrency', 'filters', 'filterNotifyType', 'filterTargets', 'addFilter', 'showSaveFilterDialog', 'push', 'notificationTargetError', 'connectPushNotifications',
   'const referenceMode = { value: \'sold\' }, savingFlip = { value: false }, t = key => key;\n' + stripTypeScriptTypes(saveSource) + '\nreturn saveFlipFilter')
+
+const save = (...args) => createSave(validOverlookedDeal, ...args)
 
 test('actual save handler persists percentage threshold and selected comparison currency', async () => {
   for (const currency of ['EUR', 'PLN']) {
@@ -72,9 +75,9 @@ const filteredSource = stripTypeScriptTypes(source.slice(source.indexOf('const f
 function feedHarness(platforms = []) {
   const items = { value: [] }
   const filters = { platforms, currency: '*', search: '', minProfit: 0, minMarginPct: 0, minRefs: 0, category: '', maxDistance: 0 }
-  const select = new Function('computed', 'items', 'filters', 'getFlipCurrency', 'hasSelectedCurrency', 'sortMode', 'userLocation',
+  const select = new Function('computed', 'items', 'filters', 'getFlipCurrency', 'hasSelectedCurrency', 'sortMode', 'userLocation', 'matchesOverlookedDeal',
     'const referenceMode = { value: \'sold\' };\n' + filteredSource + '\nreturn filteredItems')(
-    callback => callback, items, filters, item => getCurrency(item, legacy), { value: false }, { value: 'newest' }, { value: null })
+    callback => callback, items, filters, item => getCurrency(item, legacy), { value: false }, { value: 'newest' }, { value: null }, matchesOverlookedDeal)
   return { items, filters, select }
 }
 
@@ -129,4 +132,40 @@ test('storage handlers preserve old defaults, restore selected sources and reset
   new Function('filters', 'defaultFilters', clearSource)(filters, defaults)
   assert.deepEqual(filters.platforms, [])
   assert.notStrictEqual(filters.platforms, defaults.platforms)
+})
+
+test('overlooked deals require explicit opt-in and a matching price context', () => {
+  const { items, filters, select } = feedHarness()
+  const flip = (context, price = 100, medianPrice = 200, currency = 'EUR') => ({ listing: { platform: 'Ebay', currency, price, attributes: { flip_price_context: context } }, medianPrice })
+  const nearby = flip('nearby'), unusual = flip('unusual'), excluded = flip('excluded'), legacy = flip(undefined)
+  const tooCheap = flip('unusual', 74), tooExpensive = flip('nearby', 126), tooLittleGap = flip('unusual', 100, 125), foreign = flip('nearby', 100, 200, 'GBP')
+  items.value = [nearby, unusual, excluded, legacy, tooCheap, tooExpensive, tooLittleGap, foreign]
+  assert.equal(select().length, 8)
+  filters.overlookedDeal = 'auto'
+  assert.deepEqual(select(), [nearby, tooExpensive, foreign])
+  filters.currency = 'EUR'
+  filters.overlookedDeal = '100'
+  assert.deepEqual(select(), [nearby, unusual])
+  filters.currency = '*'
+  assert.deepEqual(select(), [])
+  filters.overlookedDeal = ''
+  assert.equal(select().length, 8)
+})
+
+test('overlooked alert saves auto or positive ordinary price in the selected currency', async () => {
+  for (const [overlookedDeal, currency, expected] of [['auto', '*', true], ['100.50', 'EUR', true], ['0', 'EUR', false], ['100', '*', false]]) {
+    let body
+    const handler = save({ value: 'Collector sweater' }, { token: 'test', user: { id: 'test' } }, { value: currency === 'EUR' },
+      { platforms: [], currency, search: '', minProfit: 0, minMarginPct: 0, minRefs: 0, category: '', overlookedDeal }, { value: 'none' }, {},
+      async (request) => { body = request.body }, { value: true }, {
+        success() {},
+        error() { assert.fail('save failed') },
+      }, notificationTargetError)
+    await handler()
+    if (expected) {
+      assert.equal(body.filters.find(entry => entry.name === 'OverlookedDeal')?.value, overlookedDeal)
+      assert.equal(body.filters.find(entry => entry.name === 'ReferenceCurrency')?.value, currency === 'EUR' ? currency : undefined)
+    }
+    else assert.equal(body, undefined)
+  }
 })

@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { parse } from '@vue/compiler-dom'
 import * as Vue from 'vue'
+import { validOverlookedDeal } from '../utils/overlookedDeal.ts'
 import { renderToString } from 'vue/server-renderer'
 
 const source = await readFile(process.env.FLIPPER_DISCLOSURE_SOURCE || new URL('../pages/flipper.vue', import.meta.url), 'utf8')
@@ -19,13 +20,14 @@ async function render(template, state) {
   const app = Vue.createSSRApp({ render: Vue.compile(template), setup: () => state })
   app.component('UiDefaultContainer', { setup: (_, { slots }) => () => Vue.h('section', slots.default?.()) })
   app.component('UiLinkButton', { setup: (_, { slots }) => () => Vue.h('a', slots.default?.()) })
+  app.component('FiltersOverlookedDeal', { render: () => null })
   app.component('Icon', { render: () => null })
   app.config.globalProperties.$t = key => key
   return parse(await renderToString(app))
 }
 function state(isFlipperTier = false, mode = 'sold') {
   return {
-    isFlipperTier, sortMode: 'newest', hasSelectedCurrency: true, locationZip: '10115', userLocation: null,
+    validOverlookedDeal, isFlipperTier, sortMode: 'newest', hasSelectedCurrency: true, locationZip: '10115', userLocation: null,
     locationLabel: '', locationError: '', referenceMode: mode, availableCurrencies: ['GBP'], hasUnknownCurrency: false,
     availablePlatforms: ['Ebay', 'Kleinanzeigen'], hasActiveFilters: true, autoScroll: false, filteredItems: [], items: [],
     filters: Vue.reactive({ currency: 'GBP', platforms: ['Ebay'], search: 'Synthetic', minProfit: 10, minMarginPct: 25, minRefs: 3, category: 'tools', maxDistance: 25 }),

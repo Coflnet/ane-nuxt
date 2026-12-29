@@ -76,6 +76,13 @@
       </NuxtLink>
     </div>
 
+    <FiltersOverlookedDeal
+      v-if="model.passthrough.some(entry => entry.name === 'IsFlipNotification')"
+      v-model="model.overlookedDeal"
+      :currency="model.referenceCurrency"
+      class="mt-4"
+    />
+
     <FiltersTreeMoreOptions
       v-model="model"
       :kleinanzeigen-options="kleinanzeigenOptions"

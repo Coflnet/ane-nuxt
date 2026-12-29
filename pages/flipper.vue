@@ -214,6 +214,11 @@
             class="min-h-11 sm:min-h-0 bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-white w-24 focus:border-blue-500 focus:outline-none disabled:opacity-50"
           >
         </div>
+        <FiltersOverlookedDeal
+          v-if="referenceMode !== 'retail'"
+          v-model="filters.overlookedDeal"
+          :currency="hasSelectedCurrency ? filters.currency : ''"
+        />
         <details class="w-full rounded-lg border border-gray-700 bg-gray-800 text-sm text-white">
           <summary class="flex min-h-11 items-center cursor-pointer px-3 py-1.5">
             {{ $t('product.filters.moreFilters') }}
@@ -288,6 +293,7 @@
         </button>
         <button
           v-if="hasActiveFilters && referenceMode !== 'retail'"
+          :disabled="!validOverlookedDeal(filters.overlookedDeal, filters.currency)"
           class="min-h-11 sm:min-h-0 flex items-center gap-1.5 text-xs text-white px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 transition-colors font-medium"
           @click="showSaveFilterDialog = true"
         >
@@ -568,6 +574,7 @@
 
 <script setup lang="ts">
 import { notificationTargetError } from '~/utils/notifyDefault'
+import { validOverlookedDeal, matchesOverlookedDeal } from '~/utils/overlookedDeal'
 import { getRetailPriceGap } from '~/utils/retailFlip'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { client as apiClient } from '~/src/api-client/client.gen'
@@ -671,6 +678,10 @@ async function saveFlipFilter() {
   if (hasSelectedCurrency.value && filters.minProfit > 0) filterData.push({ name: 'MinProfit', value: String(filters.minProfit) })
   if (hasSelectedCurrency.value && filters.minMarginPct > 0) filterData.push({ name: 'MinMarginPct', value: String(filters.minMarginPct) })
   if (filters.minRefs > 0) filterData.push({ name: 'MinReferences', value: String(filters.minRefs) })
+  if (filters.overlookedDeal) {
+    if (!validOverlookedDeal(filters.overlookedDeal, filters.currency)) return
+    filterData.push({ name: 'OverlookedDeal', value: filters.overlookedDeal })
+  }
   if (filters.category) filterData.push({ name: 'ContainsKeyWord', value: JSON.stringify([filters.category]) })
 
   const targetTypeMap: Record<typeof filterNotifyType.value, ClientModelTargetType> = {
@@ -717,7 +728,7 @@ async function saveFlipFilter() {
 }
 
 // --- Filters (persisted to localStorage) ---
-const defaultFilters = { platforms: [] as string[], search: '', currency: 'EUR', minProfit: 0, minMarginPct: 0, minRefs: 0, category: '', maxDistance: 0 }
+const defaultFilters = { platforms: [] as string[], search: '', currency: 'EUR', minProfit: 0, minMarginPct: 0, minRefs: 0, category: '', maxDistance: 0, overlookedDeal: '' }
 const filters = reactive(loadFilters())
 const availablePlatforms = computed(() => [...new Set([
   ...filters.platforms,
@@ -747,6 +758,7 @@ function hasComparableFlip(item: Flip): boolean {
 // --- Sort & Location ---
 const sortMode = ref<'newest' | 'profit' | 'distance'>('newest')
 watch(() => filters.currency, () => {
+  if (filters.overlookedDeal && filters.overlookedDeal !== 'auto') filters.overlookedDeal = 'auto'
   if (!hasSelectedCurrency.value && sortMode.value === 'profit') sortMode.value = 'newest'
 })
 const userLocation = ref<{ lat: number, lng: number } | null>(null)
@@ -843,7 +855,7 @@ function saveFilters() {
 }
 
 const hasActiveFilters = computed(() =>
-  filters.platforms.length > 0 || filters.currency !== 'EUR' || filters.search !== '' || filters.minProfit > 0 || filters.minMarginPct > 0 || filters.minRefs > 0 || filters.category !== '' || filters.maxDistance > 0,
+  filters.platforms.length > 0 || filters.currency !== 'EUR' || filters.search !== '' || filters.minProfit > 0 || filters.minMarginPct > 0 || filters.minRefs > 0 || filters.category !== '' || filters.maxDistance > 0 || (referenceMode.value !== 'retail' && !!filters.overlookedDeal),
 )
 
 function clearFilters() {
@@ -1236,6 +1248,8 @@ const filteredItems = computed(() => {
       if (/^[A-Z]{3}$/.test(currency)) return false
     }
     else if (currency !== filters.currency) return false
+
+    if (referenceMode.value !== 'retail' && filters.overlookedDeal && !matchesOverlookedDeal(item, filters.overlookedDeal, filters.currency, currency)) return false
 
     if (hasSelectedCurrency.value && (filters.minProfit > 0 || filters.minMarginPct > 0)) {
       if (!hasComparableFlip(item)) return false

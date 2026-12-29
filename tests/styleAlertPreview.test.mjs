@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 import { effectScope, nextTick, ref } from 'vue'
+import { validOverlookedDeal } from '../utils/overlookedDeal.ts'
 import { notificationTargetError } from '../utils/notifyDefault.ts'
 import { useMatchingOffers } from '../composables/useMatchingOffers.ts'
 import { useStyleFeedback } from '../composables/useStyleFeedback.ts'
@@ -11,7 +12,7 @@ const source = await readFile(new URL('../pages/filters/create.vue', import.meta
 const serialize = stripTypeScriptTypes(source.slice(source.indexOf('async function filterToCreate('), source.indexOf('\nasync function handleFilters(')))
 
 function serializer(notificationType, token = 'push-secret') {
-  const filter = { value: { id: 3, searchValue: '', notificationType, notificationTarget: 'private-notification-secret' } }
+  const filter = { value: { id: 3, searchValue: '', passthrough: [], notificationType, notificationTarget: 'private-notification-secret' } }
   const userStore = { notificationSettings: { discord: { webhookUrl: 'unchanged' }, email: { address: 'unchanged' } } }
   let pushConnections = 0
   const visual = JSON.stringify({ mode: 'style', garmentType: 'jacket', emb: [1, 0], threshold: 0.8 })
@@ -280,9 +281,9 @@ test('programmatic edits during saving stay in the form and retain the saved id 
   const messages = []
   let navigation = 0
   const state = { notificationTargetError, visualReady: { value: true }, feedback: { pending: { value: false } }, savingFilter: { value: false }, filter, referenceDirty: { value: true } }
-  const save = new Function(...Object.keys(state), 'filterToCreate', 'filterStore', 'push', 't', 'navigateTo', 'localePath', `let savedSnapshot; ${body}; return saveFilter`)(
+  const save = new Function(...Object.keys(state), 'filterToCreate', 'filterStore', 'push', 't', 'navigateTo', 'localePath', 'validOverlookedDeal', `let savedSnapshot; ${body}; return saveFilter`)(
     ...Object.values(state), async () => ({ filters: [] }), { saveFilter: () => new Promise((resolve) => { finish = resolve }) },
-    { error: message => messages.push(message), success: message => messages.push(message) }, key => key, async () => { navigation++ }, value => value,
+    { error: message => messages.push(message), success: message => messages.push(message) }, key => key, async () => { navigation++ }, value => value, validOverlookedDeal,
   )
   const pending = save()
   await settle()
