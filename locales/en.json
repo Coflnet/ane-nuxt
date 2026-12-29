@@ -38,7 +38,7 @@
   "removeFilter": "Remove filter",
   "overlookedDeal": {
     "title": "Overlooked deals",
-    "hint": "Hide risky payment requests, seller warnings and advertised collector editions. Automatic mode requires two reference prices within 25% of the asking price. This cannot verify shipping or rarity.",
+    "hint": "Hide risky payment requests, seller warnings and advertised collector editions. Automatic mode requires two prices within 25% of the asking price. At least a quarter of all comparisons must cost no more than 1.5 times the asking price. This cannot verify shipping or rarity.",
     "usualPrice": "Usual price of the ordinary version",
     "priceHint": "Leave blank for automatic mode. Set a price to allow ±25% and require a reference median above that range. For a standard sweater at 20, that means 15–25 with a median above 25. Changing currency clears the price.",
     "currencyHint": "Select a single currency to enter a usual price.",
